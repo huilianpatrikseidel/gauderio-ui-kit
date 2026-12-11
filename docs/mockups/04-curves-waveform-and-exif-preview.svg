@@ -1,0 +1,370 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 840" width="1280" height="840" font-family="Jost, 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif">
+  <defs>
+    <linearGradient id="adsr-fill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#5C9AFF" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#5C9AFF" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="spec-fill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="eq-band-fill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#F59E0B" stop-opacity="0.26"/>
+      <stop offset="100%" stop-color="#F59E0B" stop-opacity="0.0"/>
+    </linearGradient>
+    <linearGradient id="photo-sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1E3A5F"/>
+      <stop offset="55%" stop-color="#3B6EA5"/>
+      <stop offset="85%" stop-color="#D97B54"/>
+      <stop offset="100%" stop-color="#F4B266"/>
+    </linearGradient>
+    <linearGradient id="photo-lake" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#2A405C"/>
+      <stop offset="100%" stop-color="#121A26"/>
+    </linearGradient>
+    <pattern id="xfade-hatch" width="6" height="6" patternTransform="rotate(45)" patternUnits="userSpaceOnUse">
+      <line x1="0" y1="0" x2="0" y2="6" stroke="#38BDF8" stroke-width="1.6" stroke-opacity="0.5"/>
+    </pattern>
+    <clipPath id="clip-photo">
+      <rect x="14" y="34" width="412" height="292" rx="6"/>
+    </clipPath>
+  </defs>
+
+  <!-- Outer Frame -->
+  <rect width="1280" height="840" fill="#0B0D11"/>
+  <text x="32" y="34" fill="#F0F4FA" font-size="16" font-weight="700" letter-spacing="0.4">GAUDERIO UI KIT — MOCKUP 04</text>
+  <text x="32" y="52" fill="#8E9AB0" font-size="12">Mesmo Design System em Dois Mundos: Waveform + ADSR + EQ/Spectrum (Decent Sampler) &amp; ImageViewport + DataTable + CurveEditor (Exif Editor)</text>
+
+  <!-- ==================== TOP LEFT: WAVEFORM + ADSR ==================== -->
+  <!-- WaveformDisplay -->
+  <g transform="translate(32, 68)">
+    <rect width="636" height="180" rx="10" fill="#181B22" stroke="#5C9AFF" stroke-opacity="0.55" stroke-width="1"/>
+    <text x="14" y="20" fill="#8E9AB0" font-size="10.5" font-weight="600" letter-spacing="0.7">WAVEFORM DISPLAY — PEAK + RMS, TRIM, LOOP CROSSFADE, FADES &amp; SLICES</text>
+    <text x="530" y="20" fill="#5CEBFF" font-size="10" font-family="'Space Mono', Consolas, monospace">ZERO-CROSS: ON</text>
+
+    <!-- Waveform Canvas -->
+    <rect x="14" y="30" width="608" height="136" rx="6" fill="#14171D" stroke="#2C3240" stroke-width="1"/>
+    <!-- Center 0 line -->
+    <line x1="14" y1="98" x2="622" y2="98" stroke="#2E3545" stroke-width="1"/>
+
+    <!-- Loop Region + Crossfade Band -->
+    <rect x="218" y="31" width="234" height="134" fill="#38BDF8" fill-opacity="0.10"/>
+    <rect x="218" y="31" width="234" height="14" fill="#38BDF8" fill-opacity="0.32"/>
+    <text x="226" y="42" fill="#F0F4FA" font-size="9.5" font-weight="600">LOOP</text>
+    <!-- Loop Crossfade Hatched Region -->
+    <rect x="412" y="45" width="40" height="120" fill="url(#xfade-hatch)"/>
+    <path d="M412 52 Q432 58 452 156 M412 156 Q432 58 452 52" fill="none" stroke="#38BDF8" stroke-width="1.2" opacity="0.85"/>
+
+    <!-- Outer Peak Waveform Polygon -->
+    <path d="M24 98 L36 95 L48 82 L60 56 L72 48 L84 62 L96 72 L108 54 L120 44 L132 60 L144 70 L156 52 L168 46 L180 64 L192 75 L204 60 L216 54 L228 66 L240 58 L252 62 L264 55 L276 68 L288 60 L300 64 L312 56 L324 68 L336 62 L348 70 L360 60 L372 68 L384 64 L396 72 L408 66 L420 74 L432 68 L444 76 L456 72 L468 78 L480 82 L492 84 L504 88 L516 90 L528 92 L540 94 L552 96 L564 97 L576 98 L612 98
+             L576 98 L564 99 L552 100 L540 102 L528 104 L516 106 L504 108 L492 112 L480 114 L468 118 L456 124 L444 120 L432 128 L420 122 L408 130 L396 124 L384 132 L372 128 L360 136 L348 126 L336 134 L324 128 L312 140 L300 132 L288 136 L276 128 L264 141 L252 134 L240 138 L228 130 L216 142 L204 136 L192 121 L180 132 L168 150 L156 144 L144 126 L132 136 L120 152 L108 142 L96 124 L84 134 L72 148 L60 140 L48 114 L36 101 L24 98 Z"
+          fill="#4C8DFF" fill-opacity="0.72"/>
+    <!-- Inner RMS Core -->
+    <path d="M48 98 L60 76 L72 72 L96 84 L120 68 L144 82 L168 70 L192 86 L216 74 L264 76 L312 78 L360 80 L408 82 L456 86 L504 92 L552 97 L552 99 L504 104 L456 110 L408 114 L360 116 L312 118 L264 120 L216 122 L192 110 L168 126 L144 114 L120 128 L96 112 L72 124 L60 120 L48 98 Z"
+          fill="#93C5FD" fill-opacity="0.88"/>
+
+    <!-- Trimmed-out Darkened Margins -->
+    <rect x="14" y="30" width="38" height="136" fill="#0B0D11" fill-opacity="0.62"/>
+    <rect x="556" y="30" width="66" height="136" fill="#0B0D11" fill-opacity="0.62"/>
+    <!-- Trim Handles -->
+    <line x1="52" y1="30" x2="52" y2="166" stroke="#F0F4FA" stroke-width="1.5"/>
+    <rect x="46" y="30" width="12" height="14" rx="2" fill="#F0F4FA"/>
+    <line x1="556" y1="30" x2="556" y2="166" stroke="#F0F4FA" stroke-width="1.5"/>
+    <rect x="550" y="30" width="12" height="14" rx="2" fill="#F0F4FA"/>
+
+    <!-- Fade-in & Fade-out Interactive Curves -->
+    <path d="M52 166 Q66 56 106 31" fill="none" stroke="#FBBF24" stroke-width="1.6"/>
+    <circle cx="106" cy="34" r="4.5" fill="#FBBF24" stroke="#14171D" stroke-width="1.2"/>
+    <path d="M500 31 Q538 56 556 166" fill="none" stroke="#FBBF24" stroke-width="1.6"/>
+    <circle cx="500" cy="34" r="4.5" fill="#FBBF24" stroke="#14171D" stroke-width="1.2"/>
+
+    <!-- Slice Markers -->
+    <line x1="158" y1="44" x2="158" y2="166" stroke="#00BFA6" stroke-width="1.2" stroke-dasharray="3 2"/>
+    <rect x="150" y="31" width="17" height="13" rx="2" fill="#00BFA6"/>
+    <text x="153" y="40.5" fill="#041412" font-size="8.5" font-weight="700">S1</text>
+
+    <line x1="336" y1="44" x2="336" y2="166" stroke="#00BFA6" stroke-width="1.2" stroke-dasharray="3 2"/>
+    <rect x="328" y="31" width="17" height="13" rx="2" fill="#00BFA6"/>
+    <text x="331" y="40.5" fill="#041412" font-size="8.5" font-weight="700">S2</text>
+
+    <!-- Playhead -->
+    <line x1="274" y1="30" x2="274" y2="166" stroke="#FF5A5F" stroke-width="1.8"/>
+    <polygon points="268,30 280,30 274,39" fill="#FF5A5F"/>
+  </g>
+
+  <!-- ADSR Envelope Editor -->
+  <g transform="translate(32, 260)">
+    <rect width="636" height="168" rx="10" fill="#181B22" stroke="#5C9AFF" stroke-opacity="0.55" stroke-width="1"/>
+    <text x="14" y="20" fill="#8E9AB0" font-size="10.5" font-weight="600" letter-spacing="0.7">ADSR ENVELOPE EDITOR (DERIVADO DE CURVE EDITOR)</text>
+    <g transform="translate(310, 10)" font-family="'Space Mono', Consolas, monospace" font-size="10.5">
+      <text x="0" y="10" fill="#B4BFD4">A: <tspan fill="#F0F4FA">12ms</tspan></text>
+      <text x="74" y="10" fill="#B4BFD4">D: <tspan fill="#F0F4FA">180ms</tspan></text>
+      <text x="156" y="10" fill="#B4BFD4">S: <tspan fill="#F0F4FA">68%</tspan></text>
+      <text x="226" y="10" fill="#B4BFD4">R: <tspan fill="#F0F4FA">420ms</tspan></text>
+    </g>
+
+    <rect x="14" y="30" width="608" height="124" rx="6" fill="#14171D" stroke="#2C3240" stroke-width="1"/>
+    <!-- Subtle Grid -->
+    <g stroke="#202533" stroke-width="1">
+      <line x1="14" y1="62" x2="622" y2="62"/>
+      <line x1="14" y1="94" x2="622" y2="94"/>
+      <line x1="14" y1="126" x2="622" y2="126"/>
+      <line x1="120" y1="30" x2="120" y2="154"/>
+      <line x1="280" y1="30" x2="280" y2="154"/>
+      <line x1="436" y1="30" x2="436" y2="154"/>
+    </g>
+
+    <!-- ADSR Fill & Stroke -->
+    <path d="M24 148 Q56 54 114 42 Q178 96 276 88 L434 88 Q490 134 596 148 L596 148 L24 148 Z" fill="url(#adsr-fill)"/>
+    <path d="M24 148 Q56 54 114 42 Q178 96 276 88 L434 88 Q490 134 596 148" fill="none" stroke="#5C9AFF" stroke-width="2.4" stroke-linecap="round"/>
+
+    <!-- Mid-segment Curvature Handles (Hollow) -->
+    <circle cx="62" cy="84" r="4" fill="#14171D" stroke="#B4BFD4" stroke-width="1.5"/>
+    <circle cx="192" cy="80" r="4" fill="#14171D" stroke="#B4BFD4" stroke-width="1.5"/>
+    <circle cx="508" cy="126" r="4" fill="#14171D" stroke="#B4BFD4" stroke-width="1.5"/>
+
+    <!-- Vertices -->
+    <circle cx="114" cy="42" r="6" fill="#5C9AFF" stroke="#FFFFFF" stroke-width="1.8"/>
+    <circle cx="276" cy="88" r="6" fill="#5C9AFF" stroke="#FFFFFF" stroke-width="1.8"/>
+    <circle cx="434" cy="88" r="6" fill="#5C9AFF" stroke="#FFFFFF" stroke-width="1.8"/>
+    <circle cx="596" cy="148" r="5" fill="#5C9AFF" stroke="#FFFFFF" stroke-width="1.5"/>
+
+    <!-- Live Phase Dot -->
+    <circle cx="348" cy="88" r="10" fill="#00BFA6" fill-opacity="0.25"/>
+    <circle cx="348" cy="88" r="4.5" fill="#00BFA6" stroke="#FFFFFF" stroke-width="1.4"/>
+
+    <!-- Stage Labels -->
+    <g fill="#8E9AB0" font-size="10" font-weight="600" font-family="'Space Mono', Consolas, monospace">
+      <text x="64" y="146">A</text>
+      <text x="192" y="146">D</text>
+      <text x="350" y="146">S</text>
+      <text x="510" y="146">R</text>
+    </g>
+  </g>
+
+  <!-- ==================== TOP RIGHT: EQUALIZER GRAPH + SPECTRUM ==================== -->
+  <g transform="translate(684, 68)">
+    <rect width="564" height="360" rx="10" fill="#181B22" stroke="#5C9AFF" stroke-opacity="0.55" stroke-width="1"/>
+    <text x="16" y="20" fill="#8E9AB0" font-size="10.5" font-weight="600" letter-spacing="0.7">EQUALIZER GRAPH + SPECTRUM ANALYZER (CURVA VISUAL + BINS PRONTOS)</text>
+
+    <rect x="16" y="32" width="532" height="296" rx="6" fill="#14171D" stroke="#2C3240" stroke-width="1"/>
+    <!-- Log Frequency Grid & dB Grid -->
+    <g stroke="#202533" stroke-width="1">
+      <line x1="72" y1="32" x2="72" y2="328"/>
+      <line x1="136" y1="32" x2="136" y2="328"/>
+      <line x1="210" y1="32" x2="210" y2="328"/>
+      <line x1="292" y1="32" x2="292" y2="328" stroke="#2E3545"/>
+      <line x1="378" y1="32" x2="378" y2="328"/>
+      <line x1="462" y1="32" x2="462" y2="328"/>
+      <line x1="16" y1="84" x2="548" y2="84"/>
+      <line x1="16" y1="132" x2="548" y2="132"/>
+      <line x1="16" y1="180" x2="548" y2="180" stroke="#3A4254"/>
+      <line x1="16" y1="228" x2="548" y2="228"/>
+      <line x1="16" y1="276" x2="548" y2="276"/>
+    </g>
+
+    <!-- Translucent Spectrum Analyzer Fill & Peak Hold -->
+    <path d="M16 328 L16 290 Q46 270 72 225 Q102 195 136 205 Q172 215 210 198 Q250 185 292 218 Q336 184 378 168 Q418 196 462 232 Q504 268 548 308 L548 328 Z" fill="url(#spec-fill)"/>
+    <path d="M16 278 Q46 254 72 210 Q102 182 136 190 Q172 200 210 184 Q250 172 292 204 Q336 168 378 152 Q418 182 462 218 Q504 256 548 296" fill="none" stroke="#38BDF8" stroke-width="1.2" stroke-opacity="0.7"/>
+
+    <!-- Selected Band 3 Isolated Fill (Amber) -->
+    <path d="M276 180 Q328 180 356 122 Q384 180 436 180 Z" fill="url(#eq-band-fill)"/>
+
+    <!-- Composite EQ Curve -->
+    <path d="M16 310 Q48 212 78 180 L154 180 Q192 180 214 216 Q236 180 278 180 Q328 180 356 122 Q384 180 432 162 Q488 154 548 152" fill="none" stroke="#5C9AFF" stroke-width="2.6" stroke-linecap="round"/>
+
+    <!-- Band Nodes (Color + Number for Colorblind Accessibility!) -->
+    <!-- Band 1: LowCut 24dB/oct -->
+    <circle cx="72" cy="186" r="10" fill="#38BDF8" stroke="#14171D" stroke-width="1.5"/>
+    <text x="72" y="190" text-anchor="middle" fill="#08121A" font-size="10.5" font-weight="700">1</text>
+    <!-- Band 2: Bell Cut -->
+    <circle cx="214" cy="216" r="10" fill="#5C9AFF" stroke="#14171D" stroke-width="1.5"/>
+    <text x="214" y="220" text-anchor="middle" fill="#FFFFFF" font-size="10.5" font-weight="700">2</text>
+    <!-- Band 3: Selected Bell Boost -->
+    <circle cx="356" cy="122" r="16" fill="#F59E0B" fill-opacity="0.22"/>
+    <circle cx="356" cy="122" r="11" fill="#F59E0B" stroke="#FFFFFF" stroke-width="2"/>
+    <text x="356" y="126" text-anchor="middle" fill="#140D02" font-size="10.5" font-weight="700">3</text>
+    <!-- Band 3 Tooltip -->
+    <rect x="272" y="66" width="174" height="36" rx="6" fill="#2A303E" stroke="#6B758A" stroke-width="1"/>
+    <text x="282" y="81" fill="#F59E0B" font-size="10" font-weight="700">BAND 3 • BELL</text>
+    <text x="282" y="95" fill="#FFFFFF" font-size="10.5" font-family="'Space Mono', Consolas, monospace">2.40kHz  +4.5dB  Q:1.8</text>
+    <!-- Band 4: HighShelf -->
+    <circle cx="468" cy="156" r="10" fill="#A78BFA" stroke="#14171D" stroke-width="1.5"/>
+    <text x="468" y="160" text-anchor="middle" fill="#111622" font-size="10.5" font-weight="700">4</text>
+
+    <!-- Axis Labels -->
+    <g fill="#8E9AB0" font-size="9.5" font-family="'Space Mono', Consolas, monospace">
+      <text x="22" y="80">+12</text>
+      <text x="26" y="128">+6</text>
+      <text x="30" y="176">0</text>
+      <text x="26" y="224">-6</text>
+      <text x="22" y="272">-12</text>
+      <text x="64" y="346">50</text>
+      <text x="124" y="346">100</text>
+      <text x="198" y="346">250</text>
+      <text x="282" y="346">1k</text>
+      <text x="366" y="346">2.5k</text>
+      <text x="450" y="346">10k</text>
+      <text x="518" y="346">20kHz</text>
+    </g>
+  </g>
+
+  <!-- ==================== BOTTOM: EXIF GUI EDITOR COMPOSITION ==================== -->
+  <!-- 1. ImageViewport + Histogram Overlay -->
+  <g transform="translate(32, 446)">
+    <rect width="440" height="368" rx="10" fill="#181B22" stroke="#5C9AFF" stroke-opacity="0.55" stroke-width="1"/>
+    <text x="14" y="22" fill="#8E9AB0" font-size="10.5" font-weight="600" letter-spacing="0.7">IMAGE VIEWPORT (TILING 50 MP • ICC • 1:1 FÍSICO)</text>
+
+    <g clip-path="url(#clip-photo)">
+      <!-- Vector Landscape Preview -->
+      <rect x="14" y="34" width="412" height="196" fill="url(#photo-sky)"/>
+      <circle cx="316" cy="146" r="24" fill="#FDE68A" opacity="0.88"/>
+      <!-- Mountains -->
+      <polygon points="14,230 108,116 196,230" fill="#1C293B"/>
+      <polygon points="130,230 238,94 358,230" fill="#26374E"/>
+      <polygon points="282,230 374,132 426,230" fill="#1A2536"/>
+      <!-- Lake Reflection -->
+      <rect x="14" y="230" width="412" height="96" fill="url(#photo-lake)"/>
+      <line x1="286" y1="246" x2="344" y2="246" stroke="#F4B266" stroke-width="2" opacity="0.5"/>
+      <line x1="296" y1="258" x2="336" y2="258" stroke="#F4B266" stroke-width="1.5" opacity="0.35"/>
+
+      <!-- Glass Zoom & ICC Badge (Top Right) -->
+      <rect x="274" y="44" width="142" height="24" rx="5" fill="#181B22" fill-opacity="0.82" stroke="#6B758A" stroke-width="0.8"/>
+      <text x="284" y="60" fill="#F0F4FA" font-size="10.5" font-family="'Space Mono', Consolas, monospace">100% • Display P3</text>
+
+      <!-- Translucent RGB Histogram Overlay (Bottom Right) -->
+      <g transform="translate(262, 240)">
+        <rect width="154" height="76" rx="6" fill="#14171D" fill-opacity="0.85" stroke="#6B758A" stroke-width="0.9"/>
+        <path d="M6 70 Q28 48 48 26 Q72 40 94 30 Q118 46 148 70 Z" fill="#EF4444" fill-opacity="0.38"/>
+        <path d="M6 70 Q34 52 60 22 Q86 32 108 38 Q130 56 148 70 Z" fill="#22C55E" fill-opacity="0.36"/>
+        <path d="M6 70 Q22 36 44 20 Q76 48 112 24 Q134 48 148 70 Z" fill="#3B82F6" fill-opacity="0.40"/>
+        <text x="8" y="14" fill="#B4BFD4" font-size="8.5" font-weight="600">HISTOGRAMA RGB</text>
+      </g>
+    </g>
+    <rect x="14" y="34" width="412" height="292" rx="6" fill="none" stroke="#2C3240" stroke-width="1"/>
+    <text x="14" y="348" fill="#B4BFD4" font-size="11" font-family="'Space Mono', Consolas, monospace">8192 × 5464 px (45 MP) • Pixel (4120, 2104) #D97B54</text>
+  </g>
+
+  <!-- 2. DataTable / PropertyGrid (EXIF Tags Virtualized) -->
+  <g transform="translate(488, 446)">
+    <rect width="456" height="368" rx="10" fill="#181B22" stroke="#5C9AFF" stroke-opacity="0.55" stroke-width="1"/>
+    <text x="14" y="22" fill="#8E9AB0" font-size="10.5" font-weight="600" letter-spacing="0.7">DATA TABLE / PROPERTY GRID (VIRTUALIZADA • ROW ID ESTÁVEL)</text>
+
+    <!-- Table Frame -->
+    <rect x="14" y="34" width="428" height="318" rx="6" fill="#14171D" stroke="#2C3240" stroke-width="1"/>
+    <!-- Sticky Header -->
+    <rect x="14" y="34" width="428" height="28" rx="6" fill="#20242E"/>
+    <rect x="14" y="50" width="428" height="12" fill="#20242E"/>
+    <line x1="14" y1="62" x2="442" y2="62" stroke="#2C3240" stroke-width="1"/>
+    <line x1="196" y1="34" x2="196" y2="352" stroke="#2C3240" stroke-width="1"/>
+    <text x="26" y="52" fill="#F0F4FA" font-size="11.5" font-weight="600">Tag EXIF / XMP ▲</text>
+    <text x="208" y="52" fill="#F0F4FA" font-size="11.5" font-weight="600">Valor</text>
+
+    <!-- Striped Rows -->
+    <g font-size="12">
+      <!-- Row 1 -->
+      <rect x="15" y="63" width="414" height="32" fill="#181B22"/>
+      <text x="26" y="83" fill="#B4BFD4">Make</text>
+      <text x="208" y="83" fill="#F0F4FA" font-family="'Space Mono', Consolas, monospace" font-size="11.5">Canon</text>
+      <!-- Row 2 -->
+      <rect x="15" y="95" width="414" height="32" fill="#14171D"/>
+      <text x="26" y="115" fill="#B4BFD4">Model</text>
+      <text x="208" y="115" fill="#F0F4FA" font-family="'Space Mono', Consolas, monospace" font-size="11.5">Canon EOS R5</text>
+      <!-- Row 3: Selected + Inline Editing! -->
+      <rect x="15" y="127" width="414" height="34" fill="#1E2E4F"/>
+      <text x="26" y="148" fill="#F0F4FA" font-weight="600">DateTimeOriginal</text>
+      <rect x="204" y="132" width="214" height="24" rx="4" fill="#111419" stroke="#6EA8FF" stroke-width="1.3"/>
+      <text x="212" y="148" fill="#F0F4FA" font-family="'Space Mono', Consolas, monospace" font-size="11.5">2026:11:20 14:32:08</text>
+      <line x1="354" y1="137" x2="354" y2="151" stroke="#6EA8FF" stroke-width="1.4"/>
+      <!-- Row 4 -->
+      <rect x="15" y="161" width="414" height="32" fill="#14171D"/>
+      <text x="26" y="181" fill="#B4BFD4">LensModel</text>
+      <text x="208" y="181" fill="#F0F4FA" font-family="'Space Mono', Consolas, monospace" font-size="11.5">RF 24-70mm F2.8L</text>
+      <!-- Row 5 -->
+      <rect x="15" y="193" width="414" height="32" fill="#181B22"/>
+      <text x="26" y="213" fill="#B4BFD4">ExposureTime</text>
+      <text x="208" y="213" fill="#F0F4FA" font-family="'Space Mono', Consolas, monospace" font-size="11.5">1/500 s</text>
+      <!-- Row 6 -->
+      <rect x="15" y="225" width="414" height="32" fill="#14171D"/>
+      <text x="26" y="245" fill="#B4BFD4">FNumber</text>
+      <text x="208" y="245" fill="#F0F4FA" font-family="'Space Mono', Consolas, monospace" font-size="11.5">f/5.6</text>
+      <!-- Row 7 -->
+      <rect x="15" y="257" width="414" height="32" fill="#181B22"/>
+      <text x="26" y="277" fill="#B4BFD4">ISOSpeedRatings</text>
+      <text x="208" y="277" fill="#F0F4FA" font-family="'Space Mono', Consolas, monospace" font-size="11.5">200</text>
+      <!-- Row 8 -->
+      <rect x="15" y="289" width="414" height="32" fill="#14171D"/>
+      <text x="26" y="309" fill="#B4BFD4">GPSCoordinates</text>
+      <text x="208" y="309" fill="#70AAFF" font-family="'Space Mono', Consolas, monospace" font-size="11.5">-30.0346, -51.2177</text>
+      <!-- Row 9 -->
+      <rect x="15" y="321" width="414" height="30" fill="#181B22"/>
+      <text x="26" y="340" fill="#B4BFD4">ColorSpace</text>
+      <text x="208" y="340" fill="#F0F4FA" font-family="'Space Mono', Consolas, monospace" font-size="11.5">Display P3</text>
+    </g>
+    <!-- Overlay Pill Scrollbar -->
+    <rect x="431" y="68" width="7" height="94" rx="3.5" fill="#6B758A"/>
+  </g>
+
+  <!-- 3. CurveEditor (RGB / Luminance) -->
+  <g transform="translate(960, 446)">
+    <rect width="288" height="368" rx="10" fill="#181B22" stroke="#5C9AFF" stroke-opacity="0.55" stroke-width="1"/>
+    <text x="14" y="22" fill="#8E9AB0" font-size="10.5" font-weight="600" letter-spacing="0.7">CURVE EDITOR (2D MATRIX)</text>
+
+    <!-- Channel Selector Segmented Pills -->
+    <g transform="translate(14, 34)" font-size="11" font-weight="600">
+      <rect width="260" height="26" rx="6" fill="#14171D" stroke="#2C3240" stroke-width="1"/>
+      <rect x="2" y="2" width="64" height="22" rx="4.5" fill="#1E2E4F"/>
+      <text x="18" y="17" fill="#F0F4FA">Luma</text>
+      <text x="93" y="17" fill="#EF4444">R</text>
+      <text x="158" y="17" fill="#22C55E">G</text>
+      <text x="223" y="17" fill="#5C9AFF">B</text>
+    </g>
+
+    <!-- 2D Curve Canvas (260x240) -->
+    <g transform="translate(14, 72)">
+      <rect width="260" height="240" rx="6" fill="#14171D" stroke="#6B758A" stroke-width="1"/>
+      <!-- 4x4 Grid -->
+      <g stroke="#202533" stroke-width="1">
+        <line x1="65" y1="0" x2="65" y2="240"/>
+        <line x1="130" y1="0" x2="130" y2="240"/>
+        <line x1="195" y1="0" x2="195" y2="240"/>
+        <line x1="0" y1="60" x2="260" y2="60"/>
+        <line x1="0" y1="120" x2="260" y2="120"/>
+        <line x1="0" y1="180" x2="260" y2="180"/>
+        <!-- Diagonal Identity Reference -->
+        <line x1="0" y1="240" x2="260" y2="0" stroke="#2E3545" stroke-dasharray="3 3"/>
+      </g>
+      <!-- Background Histogram Bars -->
+      <g fill="#5C9AFF" fill-opacity="0.22">
+        <rect x="18" y="218" width="8" height="22"/>
+        <rect x="30" y="198" width="8" height="42"/>
+        <rect x="44" y="174" width="8" height="66"/>
+        <rect x="58" y="160" width="8" height="80"/>
+        <rect x="74" y="132" width="8" height="108"/>
+        <rect x="90" y="148" width="8" height="92"/>
+        <rect x="110" y="168" width="8" height="72"/>
+        <rect x="132" y="152" width="8" height="88"/>
+        <rect x="154" y="118" width="8" height="122"/>
+        <rect x="172" y="142" width="8" height="98"/>
+        <rect x="192" y="176" width="8" height="64"/>
+        <rect x="212" y="194" width="8" height="46"/>
+        <rect x="232" y="214" width="8" height="26"/>
+      </g>
+      <!-- Active Point Crosshair Guides -->
+      <line x1="78" y1="0" x2="78" y2="240" stroke="#6EA8FF" stroke-width="1" stroke-dasharray="3 2" opacity="0.7"/>
+      <line x1="0" y1="106" x2="260" y2="106" stroke="#6EA8FF" stroke-width="1" stroke-dasharray="3 2" opacity="0.7"/>
+      <!-- Monotone Cubic Curve -->
+      <path d="M2 238 C30 162, 54 106, 78 106 C112 106, 146 154, 178 148 C212 140, 236 62, 258 2" fill="none" stroke="#F0F4FA" stroke-width="2.2"/>
+      <!-- Control Points -->
+      <rect x="-1" y="233" width="8" height="8" rx="1.5" fill="#F0F4FA"/>
+      <rect x="73" y="101" width="10" height="10" rx="2" fill="#2B64EB" stroke="#FFFFFF" stroke-width="1.8"/>
+      <rect x="174" y="144" width="8" height="8" rx="1.5" fill="#F0F4FA"/>
+      <rect x="253" y="-1" width="8" height="8" rx="1.5" fill="#F0F4FA"/>
+    </g>
+
+    <!-- Bottom Coordinate Readout -->
+    <text x="14" y="346" fill="#B4BFD4" font-size="11" font-family="'Space Mono', Consolas, monospace">In: <tspan fill="#F0F4FA">76</tspan>   Out: <tspan fill="#5CEBFF">142</tspan></text>
+    <rect x="184" y="328" width="90" height="24" rx="5" fill="#181B22" stroke="#6B758A" stroke-width="1"/>
+    <text x="200" y="344" fill="#F0F4FA" font-size="11">Resetar</text>
+  </g>
+</svg>

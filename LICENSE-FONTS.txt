@@ -1,0 +1,18 @@
+Bundled Typography Licenses (SIL Open Font License 1.1)
+=======================================================
+
+Gauderio UI Kit ships with the following open-source font families under
+assets/fonts/, licensed under the SIL Open Font License (OFL), Version 1.1:
+
+1. Jost (Default UI Typeface)
+   Copyright (c) Owen Earl (indestructible type*)
+   License: SIL Open Font License 1.1 (https://openfontlicense.org/)
+
+2. Space Mono (Display / Tabular / Monospace Typeface)
+   Copyright (c) Colophon Foundry / Google Fonts
+   License: SIL Open Font License 1.1 (https://openfontlicense.org/)
+
+All font files in assets/fonts/ may be embedded, redistributed, and bundled
+freely with commercial and open-source applications built with Gauderio UI Kit,
+provided this license notice is retained and the fonts themselves are not sold
+as standalone font products.

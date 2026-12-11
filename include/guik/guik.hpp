@@ -1,0 +1,36 @@
+#pragma once
+
+// Gauderio UI Kit — Master Umbrella Header (100% UI Exclusive — Zero DSP / Zero Audio I/O)
+#include "guik/core/types.hpp"
+#include "guik/core/signal.hpp"
+#include "guik/core/weak_ref.hpp"
+#include "guik/core/theme_tokens.hpp"
+#include "guik/core/animation.hpp"
+#include "guik/core/task_pool.hpp"
+#include "guik/core/command_undo.hpp"
+#include "guik/core/i18n.hpp"
+#include "guik/core/irenderer.hpp"
+#include "guik/core/events.hpp"
+#include "guik/core/text/text_document.hpp"
+#include "guik/core/a11y/accessibility_bridge.hpp"
+#include "guik/core/primitives/widget.hpp"
+#include "guik/core/window/window_components.hpp"
+#include "guik/core/application.hpp"
+
+#include "guik/render/font_manager.hpp"
+#include "guik/render/svg_cache.hpp"
+#include "guik/render/offscreen_renderer.hpp"
+#include "guik/render/sdf_renderer.hpp"
+
+#include "guik/platform/win32_chrome.hpp"
+#include "guik/platform/file_dialogs.hpp"
+#include "guik/platform/plugin_view.hpp"
+
+#include "guik/widgets/layout/layout_widgets.hpp"
+#include "guik/widgets/layout/node_graph_canvas.hpp"
+#include "guik/widgets/layout/workspace_dock_layout.hpp"
+#include "guik/widgets/overlays/overlay_widgets.hpp"
+#include "guik/widgets/overlays/appearance_settings.hpp"
+#include "guik/widgets/overlays/app_window_shell.hpp"
+#include "guik/widgets/inputs/input_widgets.hpp"
+#include "guik/widgets/music/music_widgets.hpp"

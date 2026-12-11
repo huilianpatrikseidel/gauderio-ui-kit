@@ -1,0 +1,52 @@
+name: Gauderio UI Kit CI
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  pull_request:
+    branches: [ "main", "master" ]
+
+jobs:
+  build-and-verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            preset: windows-msvc-release
+          - os: ubuntu-latest
+            preset: linux-clang-release
+          - os: macos-latest
+            preset: macos-clang-release
+
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build clang libgl1-mesa-dev libx11-dev libxext-dev \
+            libxrandr-dev libxcursor-dev libxi-dev libxfixes-dev libwayland-dev libxkbcommon-dev
+
+      - name: Install macOS dependencies
+        if: runner.os == 'macOS'
+        run: brew install ninja
+
+      - name: Setup MSVC environment
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Configure CMake
+        run: cmake --preset ${{ matrix.preset }} -DGUIK_BUILD_SPIKES=ON
+
+      - name: Build All Targets
+        run: cmake --build --preset ${{ matrix.preset }}
+
+      - name: Mandatory WCAG 2.1 AA+/AAA Contrast Gate
+        run: ctest --test-dir build/${{ matrix.preset }} -R guik_wcag_contrast --output-on-failure
+
+      - name: Full Automated Test Suite (Unit + Lock-Free + Golden Images)
+        run: ctest --test-dir build/${{ matrix.preset }} --output-on-failure

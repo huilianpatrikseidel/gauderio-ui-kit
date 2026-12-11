@@ -1,0 +1,200 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 540" width="1280" height="540" font-family="Jost, 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif">
+  <defs>
+    <!-- Simulated Desktop Wallpapers -->
+    <linearGradient id="wall-dark" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0E1118"/>
+      <stop offset="50%" stop-color="#171B24"/>
+      <stop offset="100%" stop-color="#141012"/>
+    </linearGradient>
+    <linearGradient id="wall-light" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#DCE4F2"/>
+      <stop offset="55%" stop-color="#EBF0F8"/>
+      <stop offset="100%" stop-color="#DDE6F5"/>
+    </linearGradient>
+    <filter id="soft-blur" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="12"/>
+    </filter>
+    <filter id="ribbon-glow" x="-25%" y="-25%" width="150%" height="150%">
+      <feGaussianBlur stdDeviation="5"/>
+    </filter>
+    <filter id="splash-shadow" x="-15%" y="-15%" width="130%" height="145%">
+      <feDropShadow dx="0" dy="18" stdDeviation="20" flood-color="#000000" flood-opacity="0.65"/>
+    </filter>
+    <filter id="splash-shadow-light" x="-15%" y="-15%" width="130%" height="145%">
+      <feDropShadow dx="0" dy="16" stdDeviation="18" flood-color="#0F172A" flood-opacity="0.22"/>
+    </filter>
+
+    <!-- Procedural Shader Pattern 1: SilkRibbons (Orange Accent #F26B1D -> Rose/Crimson -> Amber) -->
+    <linearGradient id="silk-1" x1="0" y1="0" x2="0.6" y2="1">
+      <stop offset="0%" stop-color="#FF8C3B" stop-opacity="0.58"/>
+      <stop offset="55%" stop-color="#E12D6A" stop-opacity="0.46"/>
+      <stop offset="100%" stop-color="#7C1D4E" stop-opacity="0.06"/>
+    </linearGradient>
+    <linearGradient id="silk-2" x1="1" y1="0" x2="0.2" y2="1">
+      <stop offset="0%" stop-color="#FFB347" stop-opacity="0.42"/>
+      <stop offset="48%" stop-color="#F26B1D" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#C81E56" stop-opacity="0.12"/>
+    </linearGradient>
+    <linearGradient id="silk-edge" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFD199" stop-opacity="0.85"/>
+      <stop offset="50%" stop-color="#F26B1D" stop-opacity="0.7"/>
+      <stop offset="100%" stop-color="#E12D6A" stop-opacity="0.05"/>
+    </linearGradient>
+
+    <!-- Procedural Shader Pattern 2: AuroraFlow (Blue Accent #2254D8 -> Cyan -> Violet) -->
+    <linearGradient id="aurora-1" x1="0" y1="0" x2="0.8" y2="1">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.44"/>
+      <stop offset="52%" stop-color="#2254D8" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#7C3AED" stop-opacity="0.06"/>
+    </linearGradient>
+    <linearGradient id="aurora-2" x1="1" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#60A5FA" stop-opacity="0.36"/>
+      <stop offset="55%" stop-color="#6366F1" stop-opacity="0.38"/>
+      <stop offset="100%" stop-color="#0EA5E9" stop-opacity="0.08"/>
+    </linearGradient>
+    <linearGradient id="aurora-edge" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0EA5E9" stop-opacity="0.65"/>
+      <stop offset="55%" stop-color="#2254D8" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#7C3AED" stop-opacity="0.05"/>
+    </linearGradient>
+
+    <clipPath id="clip-splash-dark">
+      <rect x="60" y="122" width="548" height="304" rx="8"/>
+    </clipPath>
+    <clipPath id="clip-splash-light">
+      <rect x="672" y="122" width="548" height="304" rx="8"/>
+    </clipPath>
+    <pattern id="alpha-checker" width="14" height="14" patternUnits="userSpaceOnUse">
+      <rect width="7" height="7" fill="#FFFFFF" fill-opacity="0.025"/>
+      <rect x="7" y="7" width="7" height="7" fill="#FFFFFF" fill-opacity="0.025"/>
+    </pattern>
+  </defs>
+
+  <!-- Presentation Backdrop -->
+  <rect width="1280" height="540" fill="#0B0C0E"/>
+  <text x="32" y="34" fill="#F2F4F8" font-size="16" font-weight="600" letter-spacing="0.4">GAUDERIO UI KIT — MOCKUP 05: SPLASH WINDOW (SHADERS PROCEDURAIS POR ACCENT COLOR)</text>
+  <text x="32" y="52" fill="#8E94A0" font-size="12">Labels posicionados na base • Versão limpa sem caixa • Shapes animados via GPU Shader procedural (&lt;2 KB, zero Lottie) variando por matiz OKLCH da Accent Color</text>
+
+  <!-- ==================== LEFT: DARK STUDIO (ORANGE ACCENT -> SILK RIBBONS SHADER) ==================== -->
+  <g transform="translate(32, 72)">
+    <rect width="604" height="408" rx="10" fill="url(#wall-dark)" stroke="#26282E" stroke-width="1"/>
+    <rect width="604" height="408" rx="10" fill="url(#alpha-checker)"/>
+    <text x="20" y="26" fill="#8E94A0" font-size="10.5" font-weight="600" letter-spacing="0.7">DARK STUDIO • ACCENT LARANJA (#F26B1D) → SHADER: SILK RIBBONS</text>
+  </g>
+
+  <g filter="url(#splash-shadow)">
+    <rect x="60" y="122" width="548" height="304" rx="8" fill="#121316" fill-opacity="0.88"/>
+  </g>
+  <g clip-path="url(#clip-splash-dark)">
+    <!-- Frosted Dark Base -->
+    <rect x="60" y="122" width="548" height="304" fill="#121317" fill-opacity="0.90"/>
+
+    <!-- Procedural Animated Background Shapes (SilkRibbons — flowing luminous folded waves on right!) -->
+    <g>
+      <!-- Ambient color bloom under ribbons -->
+      <ellipse cx="486" cy="238" rx="150" ry="126" fill="#F26B1D" fill-opacity="0.16" filter="url(#soft-blur)"/>
+      <ellipse cx="430" cy="306" rx="110" ry="86" fill="#D92662" fill-opacity="0.18" filter="url(#soft-blur)"/>
+
+      <!-- Ribbon Layer 1 (Back sweeping fold) -->
+      <path d="M356,112 C402,164 368,228 424,274 C478,318 440,368 486,432 L616,432 L616,112 C568,142 528,176 490,152 C452,128 416,104 356,112 Z"
+            fill="url(#silk-1)" opacity="0.65"/>
+
+      <!-- Ribbon Layer 2 (Mid translucent organic wave) -->
+      <path d="M408,112 C458,158 494,186 462,248 C430,308 358,316 392,392 C412,434 494,432 544,432 L616,432 L616,176 C566,184 534,132 486,112 Z"
+            fill="url(#silk-2)" opacity="0.72"/>
+
+      <!-- Ribbon Layer 3 (Foreground sculptural luminous crest) -->
+      <path d="M498,112 C464,174 522,216 482,272 C442,328 486,368 548,396 C582,412 604,404 616,386 L616,158 C578,194 532,148 498,112 Z"
+            fill="url(#silk-1)" opacity="0.82"/>
+
+      <!-- Crisp Luminous Specular Edge Curves (like silk ridges in GPU fragment shader) -->
+      <path d="M408,116 C458,162 494,190 462,250 C430,308 364,318 394,390"
+            fill="none" stroke="url(#silk-edge)" stroke-width="2.2" filter="url(#ribbon-glow)" opacity="0.9"/>
+      <path d="M408,116 C458,162 494,190 462,250 C430,308 364,318 394,390"
+            fill="none" stroke="url(#silk-edge)" stroke-width="1.2" opacity="0.85"/>
+      <path d="M498,114 C464,176 522,218 482,274 C446,324 482,364 538,392"
+            fill="none" stroke="#FFB87A" stroke-width="1.1" stroke-opacity="0.65"/>
+      <path d="M566,120 C542,188 576,238 524,296 C488,336 518,376 588,388"
+            fill="none" stroke="#F26B1D" stroke-width="1" stroke-opacity="0.45"/>
+    </g>
+
+    <!-- Subtle top accent hairline -->
+    <rect x="60" y="122" width="548" height="2" fill="#F26B1D" fill-opacity="0.85"/>
+
+    <!-- Labels Lowered (matching user's Inkscape placement!) & Borderless Version -->
+    <text x="90" y="246" fill="#F26B1D" font-size="30" font-weight="600" letter-spacing="-0.4">decent sampler editor</text>
+    <text x="90" y="271" fill="#C4C9D4" font-size="13.5" letter-spacing="0.2">instrument authoring studio</text>
+    <!-- Pure Typography Version (NO box!) -->
+    <text x="90" y="302" fill="#E6E9F0" font-size="11.5" font-weight="700" font-family="'Space Mono', Consolas, monospace">v2.0.0</text>
+    <text x="150" y="302" fill="#8E94A0" font-size="11" font-family="'Space Mono', Consolas, monospace">gauderio ui kit • C++20</text>
+
+    <!-- Bottom Frosted Loading Band -->
+    <rect x="60" y="330" width="548" height="96" fill="#0D0E12" fill-opacity="0.78"/>
+    <line x1="60" y1="330" x2="608" y2="330" stroke="#26282E" stroke-width="1"/>
+
+    <text x="90" y="360" fill="#E6E9F0" font-size="12.5" font-weight="500">Carregando bibliotecas de samples (42/68)...</text>
+    <text x="578" y="360" text-anchor="end" fill="#F26B1D" font-size="12" font-weight="700" font-family="'Space Mono', Consolas, monospace">62%</text>
+
+    <rect x="90" y="374" width="488" height="5" rx="2.5" fill="#22242B"/>
+    <rect x="90" y="374" width="302" height="5" rx="2.5" fill="#F26B1D"/>
+
+    <text x="90" y="404" fill="#7D828E" font-size="10.5" font-family="'Space Mono', Consolas, monospace">módulo: sample_library_index</text>
+  </g>
+  <rect x="60" y="122" width="548" height="304" rx="8" fill="none" stroke="#F26B1D" stroke-opacity="0.62" stroke-width="1"/>
+
+  <!-- ==================== RIGHT: LIGHT DAYLIGHT (BLUE ACCENT -> AURORA FLOW SHADER) ==================== -->
+  <g transform="translate(644, 72)">
+    <rect width="604" height="408" rx="10" fill="url(#wall-light)" stroke="#CBD4E1" stroke-width="1"/>
+    <text x="20" y="26" fill="#556075" font-size="10.5" font-weight="600" letter-spacing="0.7">LIGHT DAYLIGHT • ACCENT AZUL (#2254D8) → SHADER: AURORA FLOW</text>
+  </g>
+
+  <g filter="url(#splash-shadow-light)">
+    <rect x="672" y="122" width="548" height="304" rx="8" fill="#FFFFFF" fill-opacity="0.90"/>
+  </g>
+  <g clip-path="url(#clip-splash-light)">
+    <rect x="672" y="122" width="548" height="304" fill="#FAFCFF" fill-opacity="0.92"/>
+
+    <!-- Procedural Animated Background Shapes (AuroraFlow — distinct geometric wave family for Blue Hue!) -->
+    <g>
+      <ellipse cx="1102" cy="236" rx="140" ry="120" fill="#38BDF8" fill-opacity="0.18" filter="url(#soft-blur)"/>
+      <ellipse cx="1032" cy="296" rx="115" ry="90" fill="#6366F1" fill-opacity="0.14" filter="url(#soft-blur)"/>
+
+      <!-- Sweeping Vertical Aurora Curtains -->
+      <path d="M982,114 C1018,176 968,244 1034,302 C1084,346 1094,392 1142,430 L1226,430 L1226,114 Z"
+            fill="url(#aurora-1)" opacity="0.75"/>
+      <path d="M1046,114 C1022,190 1092,232 1042,306 C1004,362 1054,404 1118,430 L1226,430 L1226,144 C1168,162 1112,134 1046,114 Z"
+            fill="url(#aurora-2)" opacity="0.78"/>
+      <!-- Clean Harmonic Contour Lines -->
+      <path d="M982,116 C1018,178 968,246 1034,304 C1068,334 1084,366 1110,398"
+            fill="none" stroke="url(#aurora-edge)" stroke-width="1.8" opacity="0.8"/>
+      <path d="M1046,116 C1022,192 1092,234 1042,308 C1016,346 1032,378 1068,402"
+            fill="none" stroke="#38BDF8" stroke-width="1.3" stroke-opacity="0.7"/>
+      <path d="M1118,116 C1098,186 1152,232 1116,294 C1092,336 1116,374 1168,396"
+            fill="none" stroke="#6366F1" stroke-width="1.1" stroke-opacity="0.5"/>
+    </g>
+
+    <rect x="672" y="122" width="548" height="2" fill="#2254D8" fill-opacity="0.85"/>
+
+    <!-- Labels Lowered & Borderless Version -->
+    <text x="702" y="246" fill="#2254D8" font-size="30" font-weight="600" letter-spacing="-0.4">decent sampler editor</text>
+    <text x="702" y="271" fill="#3B465C" font-size="13.5" letter-spacing="0.2">instrument authoring studio</text>
+    <text x="702" y="302" fill="#111622" font-size="11.5" font-weight="700" font-family="'Space Mono', Consolas, monospace">v2.0.0</text>
+    <text x="762" y="302" fill="#556075" font-size="11" font-family="'Space Mono', Consolas, monospace">gauderio ui kit • C++20</text>
+
+    <!-- Bottom Frosted Loading Band -->
+    <rect x="672" y="330" width="548" height="96" fill="#F4F6FA" fill-opacity="0.84"/>
+    <line x1="672" y1="330" x2="1220" y2="330" stroke="#D8DFEB" stroke-width="1"/>
+
+    <text x="702" y="360" fill="#111622" font-size="12.5" font-weight="500">Carregando bibliotecas de samples (42/68)...</text>
+    <text x="1190" y="360" text-anchor="end" fill="#2254D8" font-size="12" font-weight="700" font-family="'Space Mono', Consolas, monospace">62%</text>
+
+    <rect x="702" y="374" width="488" height="5" rx="2.5" fill="#D8DFEB"/>
+    <rect x="702" y="374" width="302" height="5" rx="2.5" fill="#2254D8"/>
+
+    <text x="702" y="404" fill="#556075" font-size="10.5" font-family="'Space Mono', Consolas, monospace">módulo: sample_library_index</text>
+  </g>
+  <rect x="672" y="122" width="548" height="304" rx="8" fill="none" stroke="#2254D8" stroke-opacity="0.48" stroke-width="1"/>
+
+  <!-- Procedural Mapping Legend -->
+  <text x="32" y="508" fill="#8E94A0" font-size="11">Mapeamento dinâmico por matiz OKLCH da Accent Color (1 shader GPU, &lt;2 KB, teto 30 FPS): Laranja → SilkRibbons • Azul → AuroraFlow • Verde/Teal → HarmonicWaves • Violeta → NebulaContours • Vermelho → AcousticRings • Ouro → SolarCaustics</text>
+</svg>

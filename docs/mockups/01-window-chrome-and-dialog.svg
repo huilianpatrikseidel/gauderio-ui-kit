@@ -1,0 +1,301 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 780" width="1280" height="780" font-family="Jost, 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif">
+  <defs>
+    <filter id="win-shadow" x="-15%" y="-15%" width="130%" height="140%">
+      <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#000000" flood-opacity="0.58"/>
+    </filter>
+    <filter id="dlg-shadow" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="16" stdDeviation="22" flood-color="#000000" flood-opacity="0.75"/>
+    </filter>
+    <filter id="light-shadow" x="-15%" y="-20%" width="130%" height="160%">
+      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#000000" flood-opacity="0.32"/>
+    </filter>
+    <clipPath id="clip-main-win">
+      <rect x="40" y="64" width="1200" height="466" rx="8" ry="8"/>
+    </clipPath>
+    <clipPath id="clip-dlg-win">
+      <rect x="424" y="138" width="468" height="316" rx="8" ry="8"/>
+    </clipPath>
+    <clipPath id="clip-light-win">
+      <rect x="40" y="560" width="1200" height="86" rx="8" ry="8"/>
+    </clipPath>
+    <clipPath id="clip-inact-win">
+      <rect x="40" y="676" width="584" height="68" rx="8" ry="8"/>
+    </clipPath>
+    <clipPath id="clip-mac-win">
+      <rect x="656" y="676" width="584" height="68" rx="8" ry="8"/>
+    </clipPath>
+  </defs>
+
+  <!-- Presentation Backdrop -->
+  <rect width="1280" height="780" fill="#0B0C0E"/>
+  <text x="40" y="32" fill="#F2F4F8" font-size="16" font-weight="600" letter-spacing="0.4">GAUDERIO UI KIT — MOCKUP 01 (REVISADO)</text>
+  <text x="40" y="50" fill="#8E94A0" font-size="12">TitleBar 44dp (Jost • minúsculas • sem ícone • abas underline limpas • sem tema/escala na barra) • Fonte Display: Space Mono • radius.base = 4dp</text>
+
+  <!-- ==================== 1. MAIN WINDOW (DARK STUDIO — DECENT SAMPLER STYLE) ==================== -->
+  <g filter="url(#win-shadow)">
+    <rect x="40" y="64" width="1200" height="466" rx="8" fill="#121316"/>
+  </g>
+
+  <g clip-path="url(#clip-main-win)">
+    <rect x="40" y="64" width="1200" height="466" fill="#121316"/>
+
+    <!-- TitleBar (44px tall, ultra-clean studio matte) -->
+    <rect x="40" y="64" width="1200" height="44" fill="#141518"/>
+    <line x1="40" y1="108" x2="1240" y2="108" stroke="#26282E" stroke-width="1"/>
+
+    <!-- Slot 1: Brand ONLY (No icon, lowercase Jost in Accent Color) -->
+    <text x="58" y="92" fill="#F26B1D" font-size="17" font-weight="600" letter-spacing="-0.2">decent sampler editor</text>
+    <circle cx="232" cy="87" r="3" fill="#F26B1D" opacity="0.85"/>
+
+    <!-- Slot 2: Clean MenuBar -->
+    <g font-size="13" fill="#C4C9D4">
+      <text x="256" y="91">File</text>
+      <rect x="290" y="73" width="44" height="26" rx="4" fill="#202228"/>
+      <text x="301" y="91" fill="#F2F4F8" font-weight="500">Edit</text>
+    </g>
+
+    <!-- Slot 3: WorkspaceSwitcher (Transparent Tabs — Marked ONLY by 2px Accent Line) -->
+    <g transform="translate(414, 64)" font-size="13">
+      <text x="0" y="27" fill="#8E94A0">1. Libraries</text>
+
+      <!-- Active Workspace: 2. Sampling (NO background box, ONLY crisp 2px bottom line) -->
+      <text x="98" y="27" fill="#F2F4F8" font-weight="500">2. Sampling</text>
+      <rect x="92" y="42" width="84" height="2" fill="#F26B1D"/>
+
+      <text x="202" y="27" fill="#8E94A0">3. Node Map</text>
+      <text x="304" y="27" fill="#8E94A0">4. UI Designer</text>
+      <text x="412" y="27" fill="#8E94A0">5. Code Editor</text>
+    </g>
+
+    <!-- Slot 4: Minimalist WindowControls (3 x 46px, x=1102..1240, clean at rest) -->
+    <rect x="1102" y="64" width="46" height="44" fill="transparent"/>
+    <line x1="1120" y1="86" x2="1130" y2="86" stroke="#9AA0AD" stroke-width="1.3" stroke-linecap="round"/>
+
+    <rect x="1148" y="64" width="46" height="44" fill="#1E2026"/>
+    <rect x="1166" y="81" width="10" height="10" rx="1" fill="none" stroke="#E6E9F0" stroke-width="1.3"/>
+
+    <rect x="1194" y="64" width="46" height="44" fill="transparent"/>
+    <path d="M1212 81 L1222 91 M1222 81 L1212 91" stroke="#9AA0AD" stroke-width="1.35" stroke-linecap="round"/>
+
+    <!-- Background App Content (Authentic Decent Sampler Layout Reference) -->
+    <!-- Left Sidebar: Presets -->
+    <rect x="40" y="108" width="204" height="390" fill="#16171B"/>
+    <line x1="244" y1="108" x2="244" y2="498" stroke="#26282E" stroke-width="1"/>
+    <text x="54" y="130" fill="#C4C9D4" font-size="12" font-weight="500">Presets</text>
+    <line x1="40" y1="140" x2="244" y2="140" stroke="#26282E" stroke-width="1"/>
+    <!-- Selected Preset Item -->
+    <rect x="44" y="148" width="196" height="26" rx="3" fill="#9E430F"/>
+    <text x="54" y="165" fill="#FFFFFF" font-size="12.5" font-weight="500">Init</text>
+    <!-- Bottom + / - buttons -->
+    <rect x="48" y="464" width="90" height="24" rx="4" fill="#202228" stroke="#343740" stroke-width="1"/>
+    <text x="93" y="480" text-anchor="middle" fill="#C4C9D4" font-size="13">+</text>
+    <rect x="146" y="464" width="90" height="24" rx="4" fill="#202228" stroke="#343740" stroke-width="1"/>
+    <text x="191" y="480" text-anchor="middle" fill="#C4C9D4" font-size="13">−</text>
+
+    <!-- Center Top Toolbar -->
+    <rect x="244" y="108" width="760" height="42" fill="#141518"/>
+    <line x1="244" y1="150" x2="1004" y2="150" stroke="#26282E" stroke-width="1"/>
+    <text x="260" y="133" fill="#9AA0AD" font-size="12.5">Group:</text>
+    <rect x="304" y="116" width="124" height="26" rx="4" fill="#1C1E23" stroke="#343740" stroke-width="1"/>
+    <rect x="310" y="121" width="48" height="16" rx="2" fill="#D9822B"/>
+    <text x="314" y="132" fill="#111215" font-size="8.5" font-weight="700">SAMPLER</text>
+    <text x="364" y="133" fill="#E6E9F0" font-size="11.5">Group 1</text>
+    <rect x="436" y="116" width="44" height="26" rx="4" fill="#202228" stroke="#343740" stroke-width="1"/>
+    <text x="448" y="133" fill="#E6E9F0" font-size="12">Edit</text>
+    <rect x="488" y="116" width="94" height="26" rx="4" fill="#202228" stroke="#343740" stroke-width="1"/>
+    <text x="500" y="133" fill="#E6E9F0" font-size="12">+ Add Group</text>
+    <!-- Accent Primary Action Button (WCAG 6.4:1 dark ink on orange) -->
+    <rect x="590" y="116" width="110" height="26" rx="4" fill="#F26B1D"/>
+    <text x="602" y="133" fill="#0D0E11" font-size="12" font-weight="600">Import Samples</text>
+
+    <!-- Right Panel Tabs (Transparent — Marked ONLY by 2px Top Accent Line) -->
+    <rect x="1004" y="108" width="236" height="390" fill="#16171B"/>
+    <line x1="1004" y1="108" x2="1004" y2="498" stroke="#26282E" stroke-width="1"/>
+    <line x1="1004" y1="144" x2="1240" y2="144" stroke="#26282E" stroke-width="1"/>
+    <rect x="1014" y="108" width="98" height="2" fill="#F26B1D"/>
+    <text x="1018" y="130" fill="#F2F4F8" font-size="12" font-weight="500">Properties Panel</text>
+    <text x="1136" y="130" fill="#8E94A0" font-size="12">Project Explorer</text>
+    <text x="1018" y="168" fill="#8E94A0" font-size="12">No node selected</text>
+
+    <!-- Bottom Tabs (Transparent — Marked ONLY by 2px Top Accent Line) -->
+    <rect x="244" y="464" width="760" height="34" fill="#121316"/>
+    <line x1="244" y1="464" x2="1004" y2="464" stroke="#26282E" stroke-width="1"/>
+    <rect x="340" y="464" width="88" height="2" fill="#F26B1D"/>
+    <text x="344" y="485" fill="#F2F4F8" font-size="12" font-weight="500">Group Settings</text>
+    <text x="454" y="485" fill="#8E94A0" font-size="12">Sample Editor</text>
+    <text x="556" y="485" fill="#8E94A0" font-size="12">Mixer FX</text>
+    <text x="630" y="485" fill="#8E94A0" font-size="12">Modulators</text>
+    <text x="716" y="485" fill="#8E94A0" font-size="12">Sequencer</text>
+
+    <!-- Subtle Modal Scrim -->
+    <rect x="40" y="108" width="1200" height="390" fill="#000000" fill-opacity="0.48"/>
+
+    <!-- StatusBar (26px) -->
+    <rect x="40" y="504" width="1200" height="26" fill="#141518"/>
+    <line x1="40" y1="504" x2="1240" y2="504" stroke="#26282E" stroke-width="1"/>
+    <circle cx="56" cy="517" r="3" fill="#22C55E"/>
+    <text x="66" y="521" fill="#9AA0AD" font-size="11">Ready — 1 group, 0 zones</text>
+    <text x="950" y="521" fill="#8E94A0" font-size="10.5" font-family="'Space Mono', Consolas, monospace">SLEEPING &lt;0.1% CPU  •  DPI 1.25x</text>
+  </g>
+  <!-- Main Window 1px Border -->
+  <rect x="40" y="64" width="1200" height="466" rx="8" fill="none" stroke="#454954" stroke-width="1"/>
+
+  <!-- ==================== 2. DIALOG WINDOW (SETTINGS — WHERE THEME/SCALE/RADIUS LIVE!) ==================== -->
+  <g filter="url(#dlg-shadow)">
+    <rect x="424" y="138" width="468" height="316" rx="8" fill="#1A1C21"/>
+  </g>
+  <g clip-path="url(#clip-dlg-win)">
+    <rect x="424" y="138" width="468" height="316" fill="#1A1C21"/>
+    <!-- Compact Dialog TitleBar (36px, NO icon, lowercase Jost) -->
+    <rect x="424" y="138" width="468" height="36" fill="#141518"/>
+    <line x1="424" y1="174" x2="892" y2="174" stroke="#26282E" stroke-width="1"/>
+    <text x="442" y="161" fill="#F26B1D" font-size="14" font-weight="600">configurações de aparência</text>
+    <rect x="852" y="138" width="40" height="36" fill="transparent"/>
+    <path d="M868 152 L876 160 M876 152 L868 160" stroke="#9AA0AD" stroke-width="1.35" stroke-linecap="round"/>
+
+    <!-- Row 1: Theme Preset (Subtle selection fill + 2px bottom accent line, zero checkmark) -->
+    <text x="442" y="204" fill="#C4C9D4" font-size="12.5" font-weight="500">Tema Global</text>
+    <g transform="translate(580, 186)">
+      <rect width="292" height="28" rx="4" fill="#121316" stroke="#454954" stroke-width="1"/>
+      <rect x="2" y="2" width="71" height="24" rx="3" fill="#2A2D36"/>
+      <rect x="2" y="24" width="71" height="2" fill="#F26B1D"/>
+      <line x1="146" y1="5" x2="146" y2="23" stroke="#26282E" stroke-width="1"/>
+      <line x1="219" y1="5" x2="219" y2="23" stroke="#26282E" stroke-width="1"/>
+      <text x="37.5" y="18" text-anchor="middle" fill="#F2F4F8" font-size="12" font-weight="600">Dark</text>
+      <text x="109.5" y="18" text-anchor="middle" fill="#8E94A0" font-size="12">Light</text>
+      <text x="182.5" y="18" text-anchor="middle" fill="#8E94A0" font-size="12">Neum.</text>
+      <text x="255.5" y="18" text-anchor="middle" fill="#8E94A0" font-size="12">HC</text>
+    </g>
+
+    <!-- Row 2: Accent Color (OKLCH) -->
+    <text x="442" y="244" fill="#C4C9D4" font-size="12.5" font-weight="500">Accent Color</text>
+    <g transform="translate(580, 229)">
+      <circle cx="11" cy="11" r="9.5" fill="#F26B1D"/>
+      <circle cx="11" cy="11" r="12.5" fill="none" stroke="#F26B1D" stroke-width="1.5"/>
+      <circle cx="43" cy="11" r="9.5" fill="#2B64EB"/>
+      <circle cx="75" cy="11" r="9.5" fill="#00BFA6"/>
+      <circle cx="107" cy="11" r="9.5" fill="#8B5CF6"/>
+      <circle cx="139" cy="11" r="9.5" fill="#D12F2F"/>
+      <circle cx="171" cy="11" r="9.5" fill="#EAB308"/>
+      <rect x="200" y="0" width="92" height="22" rx="4" fill="#121316" stroke="#454954" stroke-width="1"/>
+      <text x="212" y="15" fill="#F2F4F8" font-size="10.5" font-family="'Space Mono', Consolas, monospace">#F26B1D</text>
+    </g>
+
+    <!-- Row 3: Universal Corner Radius (radius.base) -->
+    <text x="442" y="284" fill="#C4C9D4" font-size="12.5" font-weight="500">Raio Global</text>
+    <g transform="translate(580, 272)">
+      <rect y="6" width="218" height="4" rx="2" fill="#121316"/>
+      <rect y="6" width="88" height="4" rx="2" fill="#F26B1D"/>
+      <circle cx="88" cy="8" r="6.5" fill="#F26B1D" stroke="#F2F4F8" stroke-width="1.5"/>
+      <text x="234" y="12" fill="#F2F4F8" font-size="11.5" font-family="'Space Mono', Consolas, monospace">4.0dp</text>
+    </g>
+
+    <!-- Row 4: UI Scale (HiDPI user_ui_scale) -->
+    <text x="442" y="324" fill="#C4C9D4" font-size="12.5" font-weight="500">Escala da UI</text>
+    <g transform="translate(580, 312)">
+      <rect y="6" width="218" height="4" rx="2" fill="#121316"/>
+      <rect y="6" width="110" height="4" rx="2" fill="#F26B1D"/>
+      <circle cx="110" cy="8" r="6.5" fill="#F26B1D" stroke="#F2F4F8" stroke-width="1.5"/>
+      <text x="234" y="12" fill="#F2F4F8" font-size="11.5" font-family="'Space Mono', Consolas, monospace">125%</text>
+    </g>
+
+    <!-- Row 5: BlurQuality + Follow OS -->
+    <text x="442" y="364" fill="#C4C9D4" font-size="12.5" font-weight="500">Backdrop Blur</text>
+    <g transform="translate(580, 348)">
+      <rect width="128" height="26" rx="4" fill="#121316" stroke="#454954" stroke-width="1"/>
+      <text x="10" y="17" fill="#F2F4F8" font-size="12">FastKawase</text>
+      <path d="M108 11 L113 16 L118 11" fill="none" stroke="#9AA0AD" stroke-width="1.3" stroke-linecap="round"/>
+      <rect x="148" y="3" width="38" height="20" rx="10" fill="#F26B1D"/>
+      <circle cx="176" cy="13" r="7.5" fill="#0D0E11"/>
+      <text x="194" y="17" fill="#C4C9D4" font-size="12">Seguir SO</text>
+    </g>
+
+    <!-- Dialog Footer -->
+    <rect x="424" y="400" width="468" height="54" fill="#141518"/>
+    <line x1="424" y1="400" x2="892" y2="400" stroke="#26282E" stroke-width="1"/>
+    <rect x="658" y="411" width="94" height="32" rx="4" fill="#1A1C21" stroke="#454954" stroke-width="1"/>
+    <text x="680" y="431" fill="#F2F4F8" font-size="12.5">Cancelar</text>
+    <rect x="762" y="411" width="110" height="32" rx="4" fill="#F26B1D"/>
+    <text x="795" y="431" fill="#0D0E11" font-size="12.5" font-weight="600">Aplicar</text>
+  </g>
+  <rect x="424" y="138" width="468" height="316" rx="8" fill="none" stroke="#5A5F6D" stroke-width="1"/>
+
+  <!-- ==================== 3. LIGHT DAYLIGHT WINDOW BAR (EXIF GUI EDITOR) ==================== -->
+  <text x="40" y="548" fill="#8E94A0" font-size="11.5" font-weight="500" letter-spacing="0.4">VARIAÇÃO LIGHT DAYLIGHT — EXIF GUI EDITOR (MESMA TITLEBAR LIMPA 44dp)</text>
+  <g filter="url(#light-shadow)">
+    <rect x="40" y="560" width="1200" height="86" rx="8" fill="#FFFFFF"/>
+  </g>
+  <g clip-path="url(#clip-light-win)">
+    <rect x="40" y="560" width="1200" height="86" fill="#FFFFFF"/>
+    <rect x="40" y="560" width="1200" height="44" fill="#ECEFF4"/>
+    <line x1="40" y1="604" x2="1240" y2="604" stroke="#D5DBE6" stroke-width="1"/>
+
+    <!-- Brand ONLY (lowercase Jost, no icon) -->
+    <text x="58" y="588" fill="#2254D8" font-size="17" font-weight="600" letter-spacing="-0.2">exif gui editor</text>
+
+    <!-- Clean Menus -->
+    <g font-size="13" fill="#3B465C">
+      <text x="200" y="587">File</text>
+      <text x="242" y="587">Edit</text>
+      <text x="286" y="587">Metadata</text>
+      <text x="364" y="587">Batch</text>
+    </g>
+
+    <!-- Transparent Underline Workspaces (Marked ONLY by 2px Accent Line) -->
+    <g transform="translate(466, 560)" font-size="13">
+      <text x="0" y="27" fill="#556075">1. Gallery</text>
+      <text x="94" y="27" fill="#111622" font-weight="600">2. Metadata</text>
+      <rect x="88" y="42" width="88" height="2" fill="#2254D8"/>
+      <text x="206" y="27" fill="#556075">3. Map</text>
+      <text x="274" y="27" fill="#556075">4. Batch Queue</text>
+    </g>
+
+    <!-- Minimal WindowControls (NO theme/scale pills!) -->
+    <line x1="1120" y1="582" x2="1130" y2="582" stroke="#3B465C" stroke-width="1.35" stroke-linecap="round"/>
+    <rect x="1166" y="577" width="10" height="10" rx="1" fill="none" stroke="#3B465C" stroke-width="1.35"/>
+    <path d="M1212 577 L1222 587 M1222 577 L1212 587" stroke="#3B465C" stroke-width="1.35" stroke-linecap="round"/>
+
+    <!-- Toolbar below -->
+    <rect x="56" y="612" width="240" height="26" rx="4" fill="#F4F6FA" stroke="#7B869C" stroke-width="1"/>
+    <text x="68" y="629" fill="#556075" font-size="12">Filter EXIF / IPTC / XMP tags...</text>
+    <rect x="308" y="612" width="96" height="26" rx="4" fill="#2254D8"/>
+    <text x="324" y="629" fill="#FFFFFF" font-size="12" font-weight="500">Save EXIF</text>
+    <rect x="412" y="612" width="108" height="26" rx="4" fill="#FFFFFF" stroke="#7B869C" stroke-width="1"/>
+    <text x="427" y="629" fill="#111622" font-size="12">Export JSON</text>
+  </g>
+  <rect x="40" y="560" width="1200" height="86" rx="8" fill="none" stroke="#7B869C" stroke-width="1"/>
+
+  <!-- ==================== 4. INACTIVE STATE & MACOS ADAPTIVE ==================== -->
+  <text x="40" y="667" fill="#8E94A0" font-size="11" font-weight="500">ESTADO JANELA INATIVA (SEM FOCO DO SO)</text>
+  <g clip-path="url(#clip-inact-win)">
+    <rect x="40" y="676" width="584" height="68" fill="#121316"/>
+    <rect x="40" y="676" width="584" height="44" fill="#121316"/>
+    <line x1="40" y1="720" x2="624" y2="720" stroke="#22242A" stroke-width="1"/>
+    <text x="58" y="703" fill="#7D828E" font-size="16" font-weight="600">decent sampler editor</text>
+    <text x="256" y="702" fill="#636772" font-size="12.5">File   Edit</text>
+    <line x1="510" y1="698" x2="520" y2="698" stroke="#5A5F6D" stroke-width="1.3"/>
+    <rect x="554" y="693" width="9" height="9" rx="1" fill="none" stroke="#5A5F6D" stroke-width="1.3"/>
+    <path d="M597 693 L606 702 M606 693 L597 702" stroke="#5A5F6D" stroke-width="1.3"/>
+    <text x="58" y="736" fill="#636772" font-size="11">Borda e marca atenuam discretamente ao perder o foco</text>
+  </g>
+  <rect x="40" y="676" width="584" height="68" rx="8" fill="none" stroke="#2F323B" stroke-width="1"/>
+
+  <text x="656" y="667" fill="#8E94A0" font-size="11" font-weight="500">MODO PLATFORM ADAPTIVE — MACOS (TRAFFIC LIGHTS À ESQUERDA)</text>
+  <g clip-path="url(#clip-mac-win)">
+    <rect x="656" y="676" width="584" height="68" fill="#121316"/>
+    <rect x="656" y="676" width="584" height="44" fill="#141518"/>
+    <line x1="656" y1="720" x2="1240" y2="720" stroke="#26282E" stroke-width="1"/>
+    <circle cx="678" cy="698" r="6" fill="#FF5F56"/>
+    <circle cx="698" cy="698" r="6" fill="#FFBD2E"/>
+    <circle cx="718" cy="698" r="6" fill="#27C93F"/>
+    <text x="742" y="703" fill="#F26B1D" font-size="15.5" font-weight="600">decent sampler editor</text>
+    <g transform="translate(944, 676)" font-size="12">
+      <text x="0" y="26" fill="#F2F4F8" font-weight="500">1. Sampling</text>
+      <rect x="-4" y="42" width="76" height="2" fill="#F26B1D"/>
+      <text x="90" y="26" fill="#8E94A0">2. Nodes</text>
+      <text x="164" y="26" fill="#8E94A0">3. Code</text>
+    </g>
+    <text x="674" y="736" fill="#8E94A0" font-size="11">Menus opcionais no NSMenu global do macOS ou na própria TitleBar</text>
+  </g>
+  <rect x="656" y="676" width="584" height="68" rx="8" fill="none" stroke="#454954" stroke-width="1"/>
+</svg>

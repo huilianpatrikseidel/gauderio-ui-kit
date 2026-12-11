@@ -1,0 +1,394 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 860" width="1280" height="860" font-family="Jost, 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif">
+  <defs>
+    <filter id="elev-md" x="-20%" y="-20%" width="140%" height="160%">
+      <feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#000000" flood-opacity="0.45"/>
+    </filter>
+    <filter id="elev-md-light" x="-20%" y="-20%" width="140%" height="160%">
+      <feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#0F172A" flood-opacity="0.14"/>
+    </filter>
+  </defs>
+
+  <!-- Outer Frame -->
+  <rect width="1280" height="860" fill="#0B0D11"/>
+  <text x="32" y="34" fill="#F0F4FA" font-size="16" font-weight="700" letter-spacing="0.4">GAUDERIO UI KIT — MOCKUP 02</text>
+  <text x="32" y="52" fill="#8E9AB0" font-size="12">Controles Padrão, Entradas, Estados WCAG 2.1 AA+ (Pares on_*) &amp; Feedback — Fonte: Jost / Space Mono • radius.base = 4dp</text>
+
+  <!-- ==================== LEFT PANEL: DARK STUDIO ==================== -->
+  <g transform="translate(32, 68)">
+    <rect width="596" height="766" rx="12" fill="#101216" stroke="#2C3240" stroke-width="1"/>
+    <rect width="596" height="36" rx="12" fill="#14171D"/>
+    <rect y="24" width="596" height="12" fill="#14171D"/>
+    <line x1="0" y1="36" x2="596" y2="36" stroke="#2C3240" stroke-width="1"/>
+    <circle cx="18" cy="18" r="5" fill="#2B64EB"/>
+    <text x="32" y="22" fill="#F0F4FA" font-size="12.5" font-weight="600">PRESET: DARK STUDIO</text>
+    <text x="454" y="22" fill="#8E9AB0" font-size="11" font-family="'Space Mono', Consolas, monospace">WCAG 2.1 AA+</text>
+
+    <!-- 1. Buttons -->
+    <text x="20" y="62" fill="#8E9AB0" font-size="10.5" font-weight="600" letter-spacing="0.7">BUTTONS &amp; ESTADOS</text>
+    <!-- Primary -->
+    <rect x="20" y="72" width="96" height="32" rx="6" fill="#2B64EB"/>
+    <text x="42" y="92" fill="#FFFFFF" font-size="12.5" font-weight="600">Primário</text>
+    <!-- FocusVisible -->
+    <rect x="128" y="72" width="94" height="32" rx="6" fill="#2253C9"/>
+    <rect x="125" y="69" width="100" height="38" rx="8.5" fill="none" stroke="#6EA8FF" stroke-width="2"/>
+    <text x="148" y="92" fill="#FFFFFF" font-size="12.5" font-weight="600">Focado</text>
+    <!-- Outline -->
+    <rect x="234" y="72" width="88" height="32" rx="6" fill="#181B22" stroke="#6B758A" stroke-width="1"/>
+    <text x="255" y="92" fill="#F0F4FA" font-size="12.5" font-weight="500">Outline</text>
+    <!-- Danger -->
+    <rect x="334" y="72" width="82" height="32" rx="6" fill="#D12F2F"/>
+    <text x="353" y="92" fill="#FFFFFF" font-size="12.5" font-weight="600">Excluir</text>
+    <!-- Loading -->
+    <rect x="428" y="72" width="76" height="32" rx="6" fill="#181B22" stroke="#6B758A" stroke-width="1"/>
+    <circle cx="448" cy="88" r="6" fill="none" stroke="#2C3240" stroke-width="2"/>
+    <path d="M448 82 A6 6 0 0 1 454 88" fill="none" stroke="#5B9BFF" stroke-width="2" stroke-linecap="round"/>
+    <text x="460" y="92" fill="#B4BFD4" font-size="11.5">Sync</text>
+    <!-- Disabled -->
+    <rect x="514" y="72" width="62" height="32" rx="6" fill="#2B64EB" opacity="0.42"/>
+    <text x="527" y="92" fill="#FFFFFF" font-size="12" opacity="0.7">Off</text>
+
+    <!-- 2. SplitButton & SegmentedButton -->
+    <text x="20" y="130" fill="#8E9AB0" font-size="10.5" font-weight="600" letter-spacing="0.7">SPLIT BUTTON &amp; SEGMENTED BUTTON</text>
+    <!-- SplitButton -->
+    <g transform="translate(20, 140)">
+      <rect width="128" height="32" rx="6" fill="#181B22" stroke="#6B758A" stroke-width="1"/>
+      <line x1="98" y1="1" x2="98" y2="31" stroke="#6B758A" stroke-width="1"/>
+      <text x="16" y="20" fill="#F0F4FA" font-size="12.5" font-weight="500">Exportar</text>
+      <path d="M108 14 L113 19 L118 14" fill="none" stroke="#B4BFD4" stroke-width="1.5" stroke-linecap="round"/>
+    </g>
+    <!-- SegmentedButton (Subtle selection fill + 2px bottom accent line, zero checkmark!) -->
+    <g transform="translate(166, 140)">
+      <rect width="264" height="32" rx="4" fill="#14171D" stroke="#6B758A" stroke-width="1"/>
+      <rect x="2" y="2" width="86" height="28" rx="3" fill="#1E2E4F"/>
+      <rect x="2" y="28" width="86" height="2" fill="#2B64EB"/>
+      <line x1="176" y1="6" x2="176" y2="26" stroke="#2C3240" stroke-width="1"/>
+      <text x="45" y="20" text-anchor="middle" fill="#F0F4FA" font-size="12" font-weight="600">Lista</text>
+      <text x="132" y="20" text-anchor="middle" fill="#B4BFD4" font-size="12">Grade</text>
+      <text x="220" y="20" text-anchor="middle" fill="#B4BFD4" font-size="12">Detalhes</text>
+    </g>
+    <!-- Stepper -->
+    <g transform="translate(446, 140)">
+      <rect width="130" height="32" rx="6" fill="#111419" stroke="#6B758A" stroke-width="1"/>
+      <rect x="3" y="3" width="26" height="26" rx="4" fill="#282E3B"/>
+      <line x1="11" y1="16" x2="21" y2="16" stroke="#F0F4FA" stroke-width="1.6" stroke-linecap="round"/>
+      <text x="53" y="20" fill="#F0F4FA" font-size="13" font-family="'Space Mono', Consolas, monospace">48</text>
+      <rect x="101" y="3" width="26" height="26" rx="4" fill="#2B64EB"/>
+      <path d="M109 16 L119 16 M114 11 L114 21" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round"/>
+    </g>
+
+    <!-- 3. Toggles, Checkboxes, Radios -->
+    <text x="20" y="200" fill="#8E9AB0" font-size="10.5" font-weight="600" letter-spacing="0.7">TOGGLE, CHECKBOX &amp; RADIO BUTTON</text>
+    <g transform="translate(20, 210)">
+      <!-- Toggle ON -->
+      <rect width="46" height="24" rx="12" fill="#2B64EB"/>
+      <circle cx="34" cy="12" r="9" fill="#FFFFFF"/>
+      <text x="8" y="15.5" fill="#FFFFFF" font-size="9.5" font-weight="700">ON</text>
+      <!-- Toggle OFF -->
+      <rect x="58" y="0" width="46" height="24" rx="12" fill="#14171D" stroke="#6B758A" stroke-width="1"/>
+      <circle cx="70" cy="12" r="8.5" fill="#8E9AB0"/>
+      <text x="82" y="15.5" fill="#8E9AB0" font-size="9" font-weight="600">OFF</text>
+
+      <!-- Checkbox Checked -->
+      <rect x="128" y="3" width="18" height="18" rx="4" fill="#2B64EB"/>
+      <path d="M132.5 12 L135.8 15.3 L142 9" fill="none" stroke="#FFFFFF" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="154" y="16" fill="#F0F4FA" font-size="12">Ativo</text>
+      <!-- Checkbox Indeterminate -->
+      <rect x="204" y="3" width="18" height="18" rx="4" fill="#2B64EB"/>
+      <line x1="208.5" y1="12" x2="217.5" y2="12" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/>
+      <text x="230" y="16" fill="#F0F4FA" font-size="12">Parcial</text>
+      <!-- Checkbox Unchecked -->
+      <rect x="288" y="3" width="18" height="18" rx="4" fill="#111419" stroke="#6B758A" stroke-width="1.2"/>
+      <text x="314" y="16" fill="#B4BFD4" font-size="12">Inativo</text>
+
+      <!-- Radio Selected -->
+      <circle cx="386" cy="12" r="9" fill="#111419" stroke="#2B64EB" stroke-width="2"/>
+      <circle cx="386" cy="12" r="4.5" fill="#2B64EB"/>
+      <text x="403" y="16" fill="#F0F4FA" font-size="12">Opção A</text>
+      <!-- Radio Unselected -->
+      <circle cx="480" cy="12" r="9" fill="#111419" stroke="#6B758A" stroke-width="1.3"/>
+      <text x="497" y="16" fill="#B4BFD4" font-size="12">Opção B</text>
+    </g>
+
+    <!-- 4. Textbox + Error + TagInput -->
+    <text x="20" y="264" fill="#8E9AB0" font-size="10.5" font-weight="600" letter-spacing="0.7">TEXTBOX (FOCADO / ERRO) &amp; TAG INPUT (CHIPS)</text>
+    <!-- Focused Textbox -->
+    <g transform="translate(20, 274)">
+      <rect width="268" height="34" rx="6" fill="#111419" stroke="#6EA8FF" stroke-width="1.5"/>
+      <circle cx="16" cy="17" r="5" fill="none" stroke="#8E9AB0" stroke-width="1.4"/>
+      <line x1="20" y1="21" x2="23.5" y2="24.5" stroke="#8E9AB0" stroke-width="1.4" stroke-linecap="round"/>
+      <text x="32" y="21" fill="#F0F4FA" font-size="12.5">DateTimeOriginal</text>
+      <line x1="142" y1="9" x2="142" y2="25" stroke="#6EA8FF" stroke-width="1.5"/>
+      <path d="M248 13 L256 21 M256 13 L248 21" stroke="#8E9AB0" stroke-width="1.4" stroke-linecap="round"/>
+    </g>
+    <!-- Error Textbox -->
+    <g transform="translate(304, 274)">
+      <rect width="272" height="34" rx="6" fill="#111419" stroke="#D12F2F" stroke-width="1.5"/>
+      <text x="12" y="21" fill="#F0F4FA" font-size="12.5" font-family="'Space Mono', Consolas, monospace">2026:15:99 12:00</text>
+      <text x="2" y="49" fill="#FF6B6B" font-size="11">Formato EXIF inválido (esperado YYYY:MM:DD)</text>
+    </g>
+    <!-- TagInput / Chips -->
+    <g transform="translate(20, 336)">
+      <rect width="556" height="36" rx="6" fill="#111419" stroke="#6B758A" stroke-width="1"/>
+      <rect x="6" y="6" width="84" height="24" rx="12" fill="#1E2E4F" stroke="#2B64EB" stroke-width="1"/>
+      <text x="16" y="22" fill="#F0F4FA" font-size="11.5">paisagem</text>
+      <path d="M77 15 L83 21 M83 15 L77 21" stroke="#B4BFD4" stroke-width="1.2" stroke-linecap="round"/>
+
+      <rect x="98" y="6" width="84" height="24" rx="12" fill="#1E2E4F" stroke="#2B64EB" stroke-width="1"/>
+      <text x="108" y="22" fill="#F0F4FA" font-size="11.5">canon-r5</text>
+      <path d="M169 15 L175 21 M175 15 L169 21" stroke="#B4BFD4" stroke-width="1.2" stroke-linecap="round"/>
+
+      <rect x="190" y="6" width="60" height="24" rx="12" fill="#1E2E4F" stroke="#2B64EB" stroke-width="1"/>
+      <text x="200" y="22" fill="#F0F4FA" font-size="11.5">raw</text>
+      <path d="M236 15 L242 21 M242 15 L236 21" stroke="#B4BFD4" stroke-width="1.2" stroke-linecap="round"/>
+
+      <text x="262" y="22" fill="#8E9AB0" font-size="12">Adicionar keyword IPTC...</text>
+    </g>
+
+    <!-- 5. DropdownList (Open) + Slider + Progress -->
+    <text x="20" y="402" fill="#8E9AB0" font-size="10.5" font-weight="600" letter-spacing="0.7">DROPDOWN LIST (ABERTO), SLIDER &amp; PROGRESSO</text>
+    <!-- Dropdown Trigger -->
+    <g transform="translate(20, 412)">
+      <rect width="212" height="32" rx="4" fill="#111419" stroke="#6EA8FF" stroke-width="1.3"/>
+      <text x="12" y="20" fill="#F0F4FA" font-size="12.5">Display P3 (ICC)</text>
+      <path d="M192 18 L197 13 L202 18" fill="none" stroke="#F0F4FA" stroke-width="1.5" stroke-linecap="round"/>
+      <!-- Elevated Menu (Subtle selection fill + 2px bottom accent line, zero checkmark!) -->
+      <g filter="url(#elev-md)">
+        <rect y="38" width="212" height="114" rx="6" fill="#20242E" stroke="#6B758A" stroke-width="1"/>
+      </g>
+      <text x="14" y="62" fill="#B4BFD4" font-size="12">sRGB IEC61966-2.1</text>
+      <rect x="6" y="70" width="200" height="28" rx="3" fill="#1E2E4F"/>
+      <rect x="6" y="96" width="200" height="2" fill="#2B64EB"/>
+      <text x="14" y="88" fill="#F0F4FA" font-size="12" font-weight="600">Display P3 (ICC)</text>
+      <text x="14" y="114" fill="#B4BFD4" font-size="12">Adobe RGB (1998)</text>
+      <text x="14" y="138" fill="#B4BFD4" font-size="12">ProPhoto RGB</text>
+    </g>
+
+    <!-- Slider with Value Bubble -->
+    <g transform="translate(256, 424)">
+      <rect x="174" y="-22" width="44" height="22" rx="5" fill="#2A303E"/>
+      <polygon points="191,0 196,6 201,0" fill="#2A303E"/>
+      <text x="182" y="-7" fill="#FFFFFF" font-size="11" font-weight="600" font-family="'Space Mono', Consolas, monospace">67%</text>
+      <rect y="14" width="320" height="6" rx="3" fill="#14171D"/>
+      <rect y="14" width="196" height="6" rx="3" fill="#2B64EB"/>
+      <circle cx="196" cy="17" r="14" fill="#2B64EB" fill-opacity="0.22"/>
+      <circle cx="196" cy="17" r="7.5" fill="#2B64EB" stroke="#FFFFFF" stroke-width="1.8"/>
+      <text x="0" y="38" fill="#8E9AB0" font-size="10.5" font-family="'Space Mono', Consolas, monospace">0%</text>
+      <text x="292" y="38" fill="#8E9AB0" font-size="10.5" font-family="'Space Mono', Consolas, monospace">100%</text>
+    </g>
+
+    <!-- ProgressBar + Circular Progress -->
+    <g transform="translate(256, 488)">
+      <text x="0" y="10" fill="#B4BFD4" font-size="11.5">Exportando lote EXIF (64%)</text>
+      <rect y="20" width="240" height="7" rx="3.5" fill="#14171D"/>
+      <rect y="20" width="154" height="7" rx="3.5" fill="#2B64EB"/>
+      <!-- Circular Ring 72% -->
+      <g transform="translate(288, 22)">
+        <circle r="22" fill="none" stroke="#14171D" stroke-width="4.5"/>
+        <circle r="22" fill="none" stroke="#2B64EB" stroke-width="4.5" stroke-dasharray="100 138" stroke-linecap="round" transform="rotate(-90)"/>
+        <text x="-13" y="4" fill="#F0F4FA" font-size="11" font-weight="600" font-family="'Space Mono', Consolas, monospace">72%</text>
+      </g>
+    </g>
+
+    <!-- 6. Badges WCAG on_* & Snackbar -->
+    <text x="20" y="606" fill="#8E9AB0" font-size="10.5" font-weight="600" letter-spacing="0.7">BADGES SEMÂNTICOS (PARES on_* WCAG) &amp; SNACKBAR</text>
+    <g transform="translate(20, 618)" font-size="11.5" font-weight="600">
+      <rect width="84" height="24" rx="12" fill="#2B64EB"/>
+      <text x="16" y="16" fill="#FFFFFF">Primary</text>
+      <rect x="94" width="84" height="24" rx="12" fill="#22C55E"/>
+      <text x="111" y="16" fill="#09140D">Success</text>
+      <rect x="188" width="84" height="24" rx="12" fill="#F59E0B"/>
+      <text x="204" y="16" fill="#140D02">Warning</text>
+      <rect x="282" width="76" height="24" rx="12" fill="#D12F2F"/>
+      <text x="297" y="16" fill="#FFFFFF">Danger</text>
+      <rect x="368" width="64" height="24" rx="12" fill="#38BDF8"/>
+      <text x="387" y="16" fill="#08121A">Info</text>
+    </g>
+
+    <!-- Snackbar -->
+    <g transform="translate(20, 668)" filter="url(#elev-md)">
+      <rect width="556" height="46" rx="8" fill="#242A37" stroke="#6B758A" stroke-width="1"/>
+      <circle cx="22" cy="23" r="5" fill="#22C55E"/>
+      <text x="38" y="27" fill="#FFFFFF" font-size="12.5">24 tags EXIF gravadas com sucesso em 6 imagens.</text>
+      <rect x="462" y="9" width="82" height="28" rx="5" fill="#2B64EB"/>
+      <text x="476" y="27" fill="#FFFFFF" font-size="12" font-weight="600">Desfazer</text>
+    </g>
+    <text x="20" y="744" fill="#8E9AB0" font-size="11">Contraste mínimo validado: on_primary 5.1:1 • on_success 8.8:1 • on_warning 8.4:1 • border.default 3.4:1</text>
+  </g>
+
+  <!-- ==================== RIGHT PANEL: LIGHT DAYLIGHT ==================== -->
+  <g transform="translate(652, 68)">
+    <rect width="596" height="766" rx="12" fill="#F4F6FA" stroke="#CBD4E1" stroke-width="1"/>
+    <rect width="596" height="36" rx="12" fill="#E9EDF5"/>
+    <rect y="24" width="596" height="12" fill="#E9EDF5"/>
+    <line x1="0" y1="36" x2="596" y2="36" stroke="#D8DFEB" stroke-width="1"/>
+    <circle cx="18" cy="18" r="5" fill="#2254D8"/>
+    <text x="32" y="22" fill="#111622" font-size="12.5" font-weight="600">PRESET: LIGHT DAYLIGHT</text>
+    <text x="454" y="22" fill="#556075" font-size="11" font-family="'Space Mono', Consolas, monospace">WCAG 2.1 AA+</text>
+
+    <!-- 1. Buttons -->
+    <text x="20" y="62" fill="#556075" font-size="10.5" font-weight="600" letter-spacing="0.7">BUTTONS &amp; ESTADOS</text>
+    <rect x="20" y="72" width="96" height="32" rx="6" fill="#2254D8"/>
+    <text x="42" y="92" fill="#FFFFFF" font-size="12.5" font-weight="600">Primário</text>
+    <rect x="128" y="72" width="94" height="32" rx="6" fill="#1B44B3"/>
+    <rect x="125" y="69" width="100" height="38" rx="8.5" fill="none" stroke="#1D4ED8" stroke-width="2"/>
+    <text x="148" y="92" fill="#FFFFFF" font-size="12.5" font-weight="600">Focado</text>
+    <rect x="234" y="72" width="88" height="32" rx="6" fill="#FFFFFF" stroke="#7B869C" stroke-width="1"/>
+    <text x="255" y="92" fill="#111622" font-size="12.5" font-weight="500">Outline</text>
+    <rect x="334" y="72" width="82" height="32" rx="6" fill="#C62828"/>
+    <text x="353" y="92" fill="#FFFFFF" font-size="12.5" font-weight="600">Excluir</text>
+    <rect x="428" y="72" width="76" height="32" rx="6" fill="#FFFFFF" stroke="#7B869C" stroke-width="1"/>
+    <circle cx="448" cy="88" r="6" fill="none" stroke="#D8DFEB" stroke-width="2"/>
+    <path d="M448 82 A6 6 0 0 1 454 88" fill="none" stroke="#2254D8" stroke-width="2" stroke-linecap="round"/>
+    <text x="460" y="92" fill="#3B465C" font-size="11.5">Sync</text>
+    <rect x="514" y="72" width="62" height="32" rx="6" fill="#2254D8" opacity="0.42"/>
+    <text x="527" y="92" fill="#FFFFFF" font-size="12" opacity="0.8">Off</text>
+
+    <!-- 2. SplitButton & SegmentedButton -->
+    <text x="20" y="130" fill="#556075" font-size="10.5" font-weight="600" letter-spacing="0.7">SPLIT BUTTON &amp; SEGMENTED BUTTON</text>
+    <g transform="translate(20, 140)">
+      <rect width="128" height="32" rx="6" fill="#FFFFFF" stroke="#7B869C" stroke-width="1"/>
+      <line x1="98" y1="1" x2="98" y2="31" stroke="#7B869C" stroke-width="1"/>
+      <text x="16" y="20" fill="#111622" font-size="12.5" font-weight="500">Exportar</text>
+      <path d="M108 14 L113 19 L118 14" fill="none" stroke="#3B465C" stroke-width="1.5" stroke-linecap="round"/>
+    </g>
+    <g transform="translate(166, 140)">
+      <rect width="264" height="32" rx="4" fill="#FFFFFF" stroke="#7B869C" stroke-width="1"/>
+      <rect x="2" y="2" width="86" height="28" rx="3" fill="#DCE8FF"/>
+      <rect x="2" y="28" width="86" height="2" fill="#2254D8"/>
+      <line x1="176" y1="6" x2="176" y2="26" stroke="#D8DFEB" stroke-width="1"/>
+      <text x="45" y="20" text-anchor="middle" fill="#111622" font-size="12" font-weight="600">Lista</text>
+      <text x="132" y="20" text-anchor="middle" fill="#3B465C" font-size="12">Grade</text>
+      <text x="220" y="20" text-anchor="middle" fill="#3B465C" font-size="12">Detalhes</text>
+    </g>
+    <g transform="translate(446, 140)">
+      <rect width="130" height="32" rx="6" fill="#FFFFFF" stroke="#7B869C" stroke-width="1"/>
+      <rect x="3" y="3" width="26" height="26" rx="4" fill="#E6ECF5"/>
+      <line x1="11" y1="16" x2="21" y2="16" stroke="#111622" stroke-width="1.6" stroke-linecap="round"/>
+      <text x="53" y="20" fill="#111622" font-size="13" font-family="'Space Mono', Consolas, monospace">48</text>
+      <rect x="101" y="3" width="26" height="26" rx="4" fill="#2254D8"/>
+      <path d="M109 16 L119 16 M114 11 L114 21" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round"/>
+    </g>
+
+    <!-- 3. Toggles, Checkboxes, Radios -->
+    <text x="20" y="200" fill="#556075" font-size="10.5" font-weight="600" letter-spacing="0.7">TOGGLE, CHECKBOX &amp; RADIO BUTTON</text>
+    <g transform="translate(20, 210)">
+      <rect width="46" height="24" rx="12" fill="#2254D8"/>
+      <circle cx="34" cy="12" r="9" fill="#FFFFFF"/>
+      <text x="8" y="15.5" fill="#FFFFFF" font-size="9.5" font-weight="700">ON</text>
+      <rect x="58" y="0" width="46" height="24" rx="12" fill="#E6ECF5" stroke="#7B869C" stroke-width="1"/>
+      <circle cx="70" cy="12" r="8.5" fill="#FFFFFF" stroke="#7B869C" stroke-width="0.8"/>
+      <text x="82" y="15.5" fill="#556075" font-size="9" font-weight="600">OFF</text>
+
+      <rect x="128" y="3" width="18" height="18" rx="4" fill="#2254D8"/>
+      <path d="M132.5 12 L135.8 15.3 L142 9" fill="none" stroke="#FFFFFF" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="154" y="16" fill="#111622" font-size="12">Ativo</text>
+      <rect x="204" y="3" width="18" height="18" rx="4" fill="#2254D8"/>
+      <line x1="208.5" y1="12" x2="217.5" y2="12" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/>
+      <text x="230" y="16" fill="#111622" font-size="12">Parcial</text>
+      <rect x="288" y="3" width="18" height="18" rx="4" fill="#FFFFFF" stroke="#7B869C" stroke-width="1.2"/>
+      <text x="314" y="16" fill="#3B465C" font-size="12">Inativo</text>
+
+      <circle cx="386" cy="12" r="9" fill="#FFFFFF" stroke="#2254D8" stroke-width="2"/>
+      <circle cx="386" cy="12" r="4.5" fill="#2254D8"/>
+      <text x="403" y="16" fill="#111622" font-size="12">Opção A</text>
+      <circle cx="480" cy="12" r="9" fill="#FFFFFF" stroke="#7B869C" stroke-width="1.3"/>
+      <text x="497" y="16" fill="#3B465C" font-size="12">Opção B</text>
+    </g>
+
+    <!-- 4. Textbox + Error + TagInput -->
+    <text x="20" y="264" fill="#556075" font-size="10.5" font-weight="600" letter-spacing="0.7">TEXTBOX (FOCADO / ERRO) &amp; TAG INPUT (CHIPS)</text>
+    <g transform="translate(20, 274)">
+      <rect width="268" height="34" rx="6" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="1.5"/>
+      <circle cx="16" cy="17" r="5" fill="none" stroke="#556075" stroke-width="1.4"/>
+      <line x1="20" y1="21" x2="23.5" y2="24.5" stroke="#556075" stroke-width="1.4" stroke-linecap="round"/>
+      <text x="32" y="21" fill="#111622" font-size="12.5">DateTimeOriginal</text>
+      <line x1="142" y1="9" x2="142" y2="25" stroke="#1D4ED8" stroke-width="1.5"/>
+      <path d="M248 13 L256 21 M256 13 L248 21" stroke="#556075" stroke-width="1.4" stroke-linecap="round"/>
+    </g>
+    <g transform="translate(304, 274)">
+      <rect width="272" height="34" rx="6" fill="#FFFFFF" stroke="#C62828" stroke-width="1.5"/>
+      <text x="12" y="21" fill="#111622" font-size="12.5" font-family="'Space Mono', Consolas, monospace">2026:15:99 12:00</text>
+      <text x="2" y="49" fill="#C62828" font-size="11">Formato EXIF inválido (esperado YYYY:MM:DD)</text>
+    </g>
+    <g transform="translate(20, 336)">
+      <rect width="556" height="36" rx="6" fill="#FFFFFF" stroke="#7B869C" stroke-width="1"/>
+      <rect x="6" y="6" width="84" height="24" rx="12" fill="#DCE8FF" stroke="#2254D8" stroke-width="1"/>
+      <text x="16" y="22" fill="#111622" font-size="11.5">paisagem</text>
+      <path d="M77 15 L83 21 M83 15 L77 21" stroke="#3B465C" stroke-width="1.2" stroke-linecap="round"/>
+
+      <rect x="98" y="6" width="84" height="24" rx="12" fill="#DCE8FF" stroke="#2254D8" stroke-width="1"/>
+      <text x="108" y="22" fill="#111622" font-size="11.5">canon-r5</text>
+      <path d="M169 15 L175 21 M175 15 L169 21" stroke="#3B465C" stroke-width="1.2" stroke-linecap="round"/>
+
+      <rect x="190" y="6" width="60" height="24" rx="12" fill="#DCE8FF" stroke="#2254D8" stroke-width="1"/>
+      <text x="200" y="22" fill="#111622" font-size="11.5">raw</text>
+      <path d="M236 15 L242 21 M242 15 L236 21" stroke="#3B465C" stroke-width="1.2" stroke-linecap="round"/>
+
+      <text x="262" y="22" fill="#556075" font-size="12">Adicionar keyword IPTC...</text>
+    </g>
+
+    <!-- 5. DropdownList (Open) + Slider + Progress -->
+    <text x="20" y="402" fill="#556075" font-size="10.5" font-weight="600" letter-spacing="0.7">DROPDOWN LIST (ABERTO), SLIDER &amp; PROGRESSO</text>
+    <g transform="translate(20, 412)">
+      <rect width="212" height="32" rx="4" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="1.3"/>
+      <text x="12" y="20" fill="#111622" font-size="12.5">Display P3 (ICC)</text>
+      <path d="M192 18 L197 13 L202 18" fill="none" stroke="#111622" stroke-width="1.5" stroke-linecap="round"/>
+      <g filter="url(#elev-md-light)">
+        <rect y="38" width="212" height="114" rx="6" fill="#FFFFFF" stroke="#7B869C" stroke-width="1"/>
+      </g>
+      <text x="14" y="62" fill="#3B465C" font-size="12">sRGB IEC61966-2.1</text>
+      <rect x="6" y="70" width="200" height="28" rx="3" fill="#DCE8FF"/>
+      <rect x="6" y="96" width="200" height="2" fill="#2254D8"/>
+      <text x="14" y="88" fill="#111622" font-size="12" font-weight="600">Display P3 (ICC)</text>
+      <text x="14" y="114" fill="#3B465C" font-size="12">Adobe RGB (1998)</text>
+      <text x="14" y="138" fill="#3B465C" font-size="12">ProPhoto RGB</text>
+    </g>
+
+    <g transform="translate(256, 424)">
+      <rect x="174" y="-22" width="44" height="22" rx="5" fill="#1A202C"/>
+      <polygon points="191,0 196,6 201,0" fill="#1A202C"/>
+      <text x="182" y="-7" fill="#FFFFFF" font-size="11" font-weight="600" font-family="'Space Mono', Consolas, monospace">67%</text>
+      <rect y="14" width="320" height="6" rx="3" fill="#D8DFEB"/>
+      <rect y="14" width="196" height="6" rx="3" fill="#2254D8"/>
+      <circle cx="196" cy="17" r="14" fill="#2254D8" fill-opacity="0.18"/>
+      <circle cx="196" cy="17" r="7.5" fill="#2254D8" stroke="#FFFFFF" stroke-width="2"/>
+      <text x="0" y="38" fill="#556075" font-size="10.5" font-family="'Space Mono', Consolas, monospace">0%</text>
+      <text x="292" y="38" fill="#556075" font-size="10.5" font-family="'Space Mono', Consolas, monospace">100%</text>
+    </g>
+
+    <g transform="translate(256, 488)">
+      <text x="0" y="10" fill="#3B465C" font-size="11.5">Exportando lote EXIF (64%)</text>
+      <rect y="20" width="240" height="7" rx="3.5" fill="#D8DFEB"/>
+      <rect y="20" width="154" height="7" rx="3.5" fill="#2254D8"/>
+      <g transform="translate(288, 22)">
+        <circle r="22" fill="none" stroke="#D8DFEB" stroke-width="4.5"/>
+        <circle r="22" fill="none" stroke="#2254D8" stroke-width="4.5" stroke-dasharray="100 138" stroke-linecap="round" transform="rotate(-90)"/>
+        <text x="-13" y="4" fill="#111622" font-size="11" font-weight="600" font-family="'Space Mono', Consolas, monospace">72%</text>
+      </g>
+    </g>
+
+    <!-- 6. Badges WCAG on_* & Snackbar -->
+    <text x="20" y="606" fill="#556075" font-size="10.5" font-weight="600" letter-spacing="0.7">BADGES SEMÂNTICOS (PARES on_* WCAG) &amp; SNACKBAR</text>
+    <g transform="translate(20, 618)" font-size="11.5" font-weight="600">
+      <rect width="84" height="24" rx="12" fill="#2254D8"/>
+      <text x="16" y="16" fill="#FFFFFF">Primary</text>
+      <rect x="94" width="84" height="24" rx="12" fill="#15803D"/>
+      <text x="111" y="16" fill="#FFFFFF">Success</text>
+      <rect x="188" width="84" height="24" rx="12" fill="#F59E0B"/>
+      <text x="204" y="16" fill="#140D02">Warning</text>
+      <rect x="282" width="76" height="24" rx="12" fill="#C62828"/>
+      <text x="297" y="16" fill="#FFFFFF">Danger</text>
+      <rect x="368" width="64" height="24" rx="12" fill="#0369A1"/>
+      <text x="387" y="16" fill="#FFFFFF">Info</text>
+    </g>
+
+    <g transform="translate(20, 668)" filter="url(#elev-md-light)">
+      <rect width="556" height="46" rx="8" fill="#1A202C"/>
+      <circle cx="22" cy="23" r="5" fill="#22C55E"/>
+      <text x="38" y="27" fill="#FFFFFF" font-size="12.5">24 tags EXIF gravadas com sucesso em 6 imagens.</text>
+      <rect x="462" y="9" width="82" height="28" rx="5" fill="#2254D8"/>
+      <text x="476" y="27" fill="#FFFFFF" font-size="12" font-weight="600">Desfazer</text>
+    </g>
+    <text x="20" y="744" fill="#556075" font-size="11">Contraste mínimo validado: on_primary 6.3:1 • on_success 5.1:1 • on_warning 8.4:1 • border.default 3.6:1</text>
+  </g>
+</svg>
