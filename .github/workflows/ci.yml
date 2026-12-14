@@ -40,7 +40,7 @@ jobs:
         uses: ilammy/msvc-dev-cmd@v1
 
       - name: Configure CMake
-        run: cmake --preset ${{ matrix.preset }} -DGUIK_BUILD_SPIKES=ON
+        run: cmake --preset ${{ matrix.preset }}
 
       - name: Build All Targets
         run: cmake --build --preset ${{ matrix.preset }}

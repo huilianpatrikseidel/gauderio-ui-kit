@@ -10,7 +10,6 @@ option(GUIK_BUILD_SHARED "Build Gauderio UI Kit and runtime dependencies as DLLs
 option(GUIK_BUILD_MUSIC_WIDGETS "Build guik_widgets_music (100% UI, zero DSP)" ON)
 option(GUIK_BUILD_SHOWCASE "Build interactive guik_showcase application" ON)
 option(GUIK_BUILD_TESTS "Build guik_tests (Catch2 + WCAG + Golden Images)" ON)
-option(GUIK_BUILD_SPIKES "Build Phase 0 architectural risk spikes & benchmarks" ON)
 option(GUIK_BUILD_INNO_TOOLS "Build Windows Inno Setup real-time Splash DLL and token generator" ${WIN32})
 option(GUIK_ENABLE_LTO "Enable Link Time Optimization in Release builds" OFF)
 
@@ -453,27 +452,7 @@ if(GUIK_BUILD_MUSIC_WIDGETS)
 endif()
 
 # ---------------------------------------------------------------------------
-# Target 7: Phase 0 Risk Spikes & Benchmarks (spikes/)
-# ---------------------------------------------------------------------------
-if(GUIK_BUILD_SPIKES)
-    add_executable(spike_01_multiwindow_rhi spikes/spike_01_multiwindow_rhi.cpp)
-    target_link_libraries(spike_01_multiwindow_rhi PRIVATE guik_render_sdf guik_platform_extras)
-
-    add_executable(spike_02_win32_chrome spikes/spike_02_win32_chrome.cpp)
-    target_link_libraries(spike_02_win32_chrome PRIVATE guik_render_sdf guik_platform_extras)
-
-    add_executable(spike_03_text_shaping_bidi spikes/spike_03_text_shaping_bidi.cpp)
-    target_link_libraries(spike_03_text_shaping_bidi PRIVATE guik_core guik_render_sdf)
-
-    add_executable(spike_04_realtime_sync_wakeup spikes/spike_04_realtime_sync_wakeup.cpp)
-    target_link_libraries(spike_04_realtime_sync_wakeup PRIVATE guik_realtime_sync guik_core)
-
-    add_executable(spike_05_gpu_benchmarks spikes/spike_05_gpu_benchmarks.cpp)
-    target_link_libraries(spike_05_gpu_benchmarks PRIVATE guik_widgets_music guik_platform_extras)
-endif()
-
-# ---------------------------------------------------------------------------
-# Target 8: guik_showcase & Consumer Blueprints (Thin EXEs linked to DLLs!)
+# Target 7: guik_showcase & Consumer Blueprints (Thin EXEs linked to DLLs!)
 # ---------------------------------------------------------------------------
 if(GUIK_BUILD_SHOWCASE AND GUIK_BUILD_MUSIC_WIDGETS)
     file(GLOB_RECURSE GUIK_SHOWCASE_SOURCES CONFIGURE_DEPENDS

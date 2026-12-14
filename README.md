@@ -26,7 +26,7 @@ Por padrão (`-DGUIK_BUILD_SHARED=ON`), todos os módulos do `guik` (`guik_core.
 
 ```powershell
 # Configurar e compilar (Windows Clang/LLVM-MinGW + Ninja — DLLs por padrão)
-.\scripts\build.ps1 -RunTests -RunSpikes
+.\scripts\build.ps1 -RunTests
 
 # Ou diretamente via CMake Presets
 cmake --preset windows-clang-release

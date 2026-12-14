@@ -8,7 +8,6 @@
 param(
     [string]$Preset = "windows-clang-release",
     [switch]$RunTests,
-    [switch]$RunSpikes,
     [switch]$RunShowcase,
     [switch]$RenderPreviews
 )
@@ -63,13 +62,6 @@ $binDir = Join-Path $repoRoot "build\$Preset"
 if ($RunTests) {
     Write-Host "[guik] Running Catch2 + WCAG 2.1 AA+/AAA + Golden Image tests..." -ForegroundColor Green
     & (Join-Path $binDir 'guik_tests.exe')
-}
-
-if ($RunSpikes) {
-    Write-Host "[guik] Running Phase 0 Risk Spikes & Benchmarks..." -ForegroundColor Yellow
-    foreach ($s in @('spike_01_multiwindow_rhi','spike_02_win32_chrome','spike_03_text_shaping_bidi','spike_04_realtime_sync_wakeup','spike_05_gpu_benchmarks')) {
-        & (Join-Path $binDir "$s.exe")
-    }
 }
 
 if ($RenderPreviews) {
