@@ -8,9 +8,9 @@
 
 namespace gauderio::ui {
 
-/// Reusable framework Appearance settings panel (Theme Dark/Light/System/HighContrast,
-/// UI Scale, Corner Radius, Blur Quality, Reduced Motion). Drives ApplicationContext::theme()
-/// directly so consuming apps never duplicate theme settings UI boilerplate.
+/// Reusable framework Appearance settings panel (Theme Dark/Light/System and UI Scale).
+/// Drives ApplicationContext::theme() directly so consuming apps never duplicate theme boilerplate.
+/// Corner radius and motion parameters remain regulated exclusively inside GUIK tokens.
 class AppearanceSettingsSection : public Container {
 public:
     explicit AppearanceSettingsSection(ApplicationContext* ctx = nullptr);
@@ -20,8 +20,7 @@ public:
 
     void syncFromTheme();
     void refreshLabels(std::string theme_lbl, std::string scale_lbl,
-                       std::string radius_lbl, std::string blur_lbl,
-                       std::string reduced_motion_lbl);
+                       std::vector<std::string> theme_options = {});
 
     Signal<std::string_view> onThemeModeChanged; // "dark" | "light" | "system"
     Signal<> onAppearanceChanged;
@@ -34,11 +33,6 @@ private:
     SegmentedButton* theme_seg_{nullptr};
     FormField* scale_field_{nullptr};
     Slider* scale_slider_{nullptr};
-    FormField* radius_field_{nullptr};
-    Slider* radius_slider_{nullptr};
-    FormField* blur_field_{nullptr};
-    SegmentedButton* blur_seg_{nullptr};
-    Toggle* reduced_motion_toggle_{nullptr};
 };
 
 } // namespace gauderio::ui

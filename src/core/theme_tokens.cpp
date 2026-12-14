@@ -83,6 +83,35 @@ void ThemeManager::applyAccentOklch(ThemeTokens& t, Color new_accent) {
         std::clamp(adj_lch.L + active_delta, 0.16f, 0.86f), adj_lch.C, adj_lch.h_deg, 1.0f});
     t.color.accent.primary_subtle = adjusted.withAlpha(t.is_dark ? 0.22f : 0.14f);
 
+    // Derive WCAG-readable surface accent text (for dark TitleBars, dialog titles, badges/labels)
+    const float text_req = t.is_high_contrast ? 7.0f : 4.5f;
+    auto hasGoodSurfaceTextContrast = [&](Color c) {
+        return Color::contrastRatio(c, t.color.bg.surface) >= text_req &&
+               Color::contrastRatio(c, t.color.bg.surface_elevated) >= text_req &&
+               Color::contrastRatio(c, t.color.window.titlebar_bg) >= text_req;
+    };
+    Color surface_text = adjusted;
+    if (!hasGoodSurfaceTextContrast(surface_text)) {
+        float L = adj_lch.L;
+        float C = adj_lch.C;
+        for (int i = 0; i < 32; ++i) {
+            L = t.is_dark ? std::min(0.94f, L + 0.025f) : std::max(0.20f, L - 0.025f);
+            if (i > 12) C *= 0.94f;
+            surface_text = Color::fromOklch({L, C, adj_lch.h_deg, 1.0f});
+            if (hasGoodSurfaceTextContrast(surface_text)) break;
+        }
+        if (!hasGoodSurfaceTextContrast(surface_text)) {
+            for (int i = 1; i <= 16; ++i) {
+                Color candidate = Color::lerpOklab(surface_text, t.color.text.primary, static_cast<float>(i) / 16.0f);
+                if (hasGoodSurfaceTextContrast(candidate)) {
+                    surface_text = candidate;
+                    break;
+                }
+            }
+        }
+    }
+    t.color.accent.text_on_surface = surface_text;
+
     // Derive matching focus border, card accent outlines, and music curve/knob fills
     t.color.border.accent = adjusted;
     t.color.border.accent_subtle = adjusted.withAlpha(t.is_dark ? 0.62f : 0.48f);
@@ -376,6 +405,7 @@ std::vector<WcagAuditFailure> ThemeManager::auditWcag(const ThemeTokens& t) {
     check("text.muted / bg.surface", t.color.text.muted, t.color.bg.surface, text_req);
     check("border.default / bg.surface", t.color.border.def, t.color.bg.surface, ui_req);
     check("accent.on_primary / accent.primary", t.color.accent.on_primary, t.color.accent.primary, text_req);
+    check("accent.text_on_surface / bg.surface", t.color.accent.text_on_surface, t.color.bg.surface, text_req);
     check("status.on_success / status.success", t.color.status.on_success, t.color.status.success, text_req);
     check("status.on_warning / status.warning", t.color.status.on_warning, t.color.status.warning, text_req);
     check("status.on_danger / status.danger", t.color.status.on_danger, t.color.status.danger, text_req);
@@ -395,20 +425,15 @@ ThemeManager::ThemeManager(ThemePreset initial) {
 
 void ThemeManager::setPreset(ThemePreset preset, bool animate) {
     ThemeTokens next = buildPreset(preset);
-    // Preserve app custom accent color, corner radii, UI scale, card border style, and reduced motion!
+    // Preserve app custom accent color, UI scale, and card border style.
+    // RadiusTokens stays regulated exclusively inside GUIK.
     if (custom_accent_.has_value()) {
         applyAccentOklch(next, *custom_accent_);
     }
-    next.radius.base = target_.radius.base;
-    next.radius.card_base = target_.radius.card_base;
-    next.radius.scale = target_.radius.scale;
-    next.radius.recompute();
     next.effect.user_ui_scale = target_.effect.user_ui_scale;
     next.effect.card_border_style = target_.effect.card_border_style;
-    next.effect.blur_quality = target_.effect.blur_quality;
-    next.motion.reduced_motion = target_.motion.reduced_motion;
 
-    if (!animate || current_.motion.reduced_motion) {
+    if (!animate) {
         current_ = next;
         target_ = next;
         from_ = next;
@@ -434,25 +459,6 @@ void ThemeManager::clearCustomAccent() {
     custom_accent_.reset();
 }
 
-void ThemeManager::setCornerRadius(float base_dp, float scale) {
-    setComponentCornerRadius(base_dp, scale);
-}
-
-void ThemeManager::setComponentCornerRadius(float component_base_dp, float scale) {
-    target_.radius.base = std::clamp(component_base_dp, 0.0f, 16.0f);
-    target_.radius.scale = std::clamp(scale, 0.0f, 3.0f);
-    target_.radius.recompute();
-    current_.radius = target_.radius;
-    onThemeChanged.emit(current_);
-}
-
-void ThemeManager::setCardCornerRadius(float card_base_dp) {
-    target_.radius.card_base = std::clamp(card_base_dp, 0.0f, 24.0f);
-    target_.radius.recompute();
-    current_.radius = target_.radius;
-    onThemeChanged.emit(current_);
-}
-
 void ThemeManager::setUiScale(float user_scale) {
     const float clamped = std::clamp(user_scale, 0.75f, 2.0f);
     target_.effect.user_ui_scale = clamped;
@@ -463,18 +469,6 @@ void ThemeManager::setUiScale(float user_scale) {
 void ThemeManager::setCardBorderStyle(CardBorderStyle style) {
     target_.effect.card_border_style = style;
     current_.effect.card_border_style = style;
-    onThemeChanged.emit(current_);
-}
-
-void ThemeManager::setBlurQuality(BlurQuality quality) {
-    target_.effect.blur_quality = quality;
-    current_.effect.blur_quality = quality;
-    onThemeChanged.emit(current_);
-}
-
-void ThemeManager::setReducedMotion(bool reduced) {
-    target_.motion.reduced_motion = reduced;
-    current_.motion.reduced_motion = reduced;
     onThemeChanged.emit(current_);
 }
 
@@ -517,6 +511,7 @@ bool ThemeManager::tickMorph(float dt_ms) {
     current_.color.accent.primary_active = m(from_.color.accent.primary_active, target_.color.accent.primary_active);
     current_.color.accent.primary_subtle = m(from_.color.accent.primary_subtle, target_.color.accent.primary_subtle);
     current_.color.accent.on_primary = m(from_.color.accent.on_primary, target_.color.accent.on_primary);
+    current_.color.accent.text_on_surface = m(from_.color.accent.text_on_surface, target_.color.accent.text_on_surface);
     current_.color.window.titlebar_bg = m(from_.color.window.titlebar_bg, target_.color.window.titlebar_bg);
     current_.color.window.control_hover = m(from_.color.window.control_hover, target_.color.window.control_hover);
     current_.color.window.dirty_indicator = m(from_.color.window.dirty_indicator, target_.color.window.dirty_indicator);
@@ -542,13 +537,8 @@ std::string ThemeManager::toJson() const {
     j["name"] = target_.name;
     j["preset"] = static_cast<int>(target_.preset);
     j["accent_primary"] = target_.color.accent.primary.toHex();
-    j["radius_base"] = target_.radius.base;
-    j["radius_card_base"] = target_.radius.card_base;
-    j["radius_scale"] = target_.radius.scale;
     j["user_ui_scale"] = target_.effect.user_ui_scale;
     j["card_border_style"] = static_cast<int>(target_.effect.card_border_style);
-    j["blur_quality"] = static_cast<int>(target_.effect.blur_quality);
-    j["reduced_motion"] = target_.motion.reduced_motion;
     return j.dump(2);
 }
 
@@ -561,24 +551,11 @@ bool ThemeManager::fromJson(std::string_view json_str) {
         if (j.contains("accent_primary")) {
             setAccentColor(Color::fromHex(j["accent_primary"].get<std::string>()));
         }
-        if (j.contains("radius_base")) {
-            const float sc = j.value("radius_scale", 1.0f);
-            setComponentCornerRadius(j["radius_base"].get<float>(), sc);
-        }
-        if (j.contains("radius_card_base")) {
-            setCardCornerRadius(j["radius_card_base"].get<float>());
-        }
         if (j.contains("user_ui_scale")) {
             setUiScale(j["user_ui_scale"].get<float>());
         }
         if (j.contains("card_border_style")) {
             setCardBorderStyle(static_cast<CardBorderStyle>(j["card_border_style"].get<int>()));
-        }
-        if (j.contains("blur_quality")) {
-            setBlurQuality(static_cast<BlurQuality>(j["blur_quality"].get<int>()));
-        }
-        if (j.contains("reduced_motion")) {
-            setReducedMotion(j["reduced_motion"].get<bool>());
         }
         return true;
     } catch (...) {

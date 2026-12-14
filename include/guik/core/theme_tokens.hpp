@@ -25,12 +25,6 @@ enum class CardBorderStyle : uint8_t {
     AccentSolid
 };
 
-enum class BlurQuality : uint8_t {
-    Off = 0,
-    FastKawase,
-    HighQuality
-};
-
 /// Procedural GPU shader backdrop family for SplashWindow, auto-mapped from AccentColor OKLCH hue.
 enum class SplashBackdropPattern : uint8_t {
     AutoByAccentHue = 0,
@@ -153,10 +147,6 @@ struct NeumorphicTokens {
 };
 
 struct EffectTokens {
-    BlurQuality blur_quality{BlurQuality::FastKawase};
-    float backdrop_blur_sm{6.0f};
-    float backdrop_blur_md{12.0f};
-    float backdrop_blur_lg{20.0f};
     float opacity_disabled{0.42f};
     float user_ui_scale{1.0f}; // [0.75 .. 2.00]
     CardBorderStyle card_border_style{CardBorderStyle::AccentSubtle};
@@ -173,7 +163,6 @@ struct MotionTokens {
     // Opt-in lightly underdamped expressive spring (~zeta = 0.72) for XYPad/playful micro-interactions
     SpringSpec spring_expressive{324.0f, 26.0f, 1.0f};
     uint32_t decorative_fps_cap{30};
-    bool reduced_motion{false};
 };
 
 struct ZLayerTokens {
@@ -226,6 +215,7 @@ struct ColorTokens {
         Color primary_active;
         Color primary_subtle;
         Color on_primary;
+        Color text_on_surface;
         Color secondary;
     } accent;
 
@@ -348,13 +338,8 @@ public:
     void setPreset(ThemePreset preset, bool animate = true);
     void setAccentColor(Color accent_srgb);
     void clearCustomAccent();
-    void setCornerRadius(float base_dp, float scale = 1.0f);
-    void setComponentCornerRadius(float component_base_dp, float scale = 1.0f);
-    void setCardCornerRadius(float card_base_dp);
     void setUiScale(float user_scale);
     void setCardBorderStyle(CardBorderStyle style);
-    void setBlurQuality(BlurQuality quality);
-    void setReducedMotion(bool reduced);
 
     /// Advances smooth 250ms OKLab theme crossfade. Returns true while morphing.
     bool tickMorph(float dt_ms);

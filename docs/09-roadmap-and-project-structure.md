@@ -114,7 +114,7 @@ Antes de comprometer o design do núcleo, validar os 5 maiores riscos técnicos 
 - `ApplicationContext` (zero singletons globais), `Signal` seguro contra re-entrância, `WidgetRegistry`/`WeakRef<T>`, `MainThreadExecutor` + `TaskPool`.
 - `SdfRenderer` (todos os primitivos SDF em espaço Linear RGB, *damage regions*, *static layer caching*, group opacity FBO, `DualKawaseBlurPass` com `CaptureOnOpen`).
 - `ThemeManager` com os **4 presets WCAG** (`Dark Studio`, `Light Daylight`, `Soft Neumorphic`, `High Contrast`), derivação **OKLCH de `AccentColor`**, import/export JSON e **teste `guik_tests --wcag` ativo no CI desde o dia 1**.
-- `AnimationEngine` (molas criticamente amortecidas $\zeta = 1.0$, teto de 30 FPS para decorativos, `reduced_motion`).
+- `AnimationEngine` (molas criticamente amortecidas $\zeta = 1.0$, teto de 30 FPS para decorativos).
 - `EventRouter` (*Capture → Target → Bubble*), `FocusManager`, `UndoStack`, `ShortcutManager` (escopos + scancodes), `StringTable` (i18n `en-US`/`pt-BR` + RTL) e integração base **AccessKit**.
 - `Showcase 1a` + benchmarks automáticos no CI.
 

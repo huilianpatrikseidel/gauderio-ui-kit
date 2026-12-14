@@ -25,10 +25,8 @@ public:
     static void detach(Window* window);
 
     static bool setDarkFrame(Window* window, bool dark_theme);
-    static bool enableBackdropBlur(Window* window, bool dark_theme);
     static bool setTaskbarProgress(Window* window, TaskbarProgressState state,
                                    uint64_t completed, uint64_t total);
-    static bool systemPrefersDark() noexcept;
     static bool supportsWin11SnapLayouts() noexcept;
 };
 

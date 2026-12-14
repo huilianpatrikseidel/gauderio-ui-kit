@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "guik/core/primitives/widget.hpp"
+#include "guik/widgets/layout/selectable_list_base.hpp"
 #include "guik/core/text/text_document.hpp"
 #include "guik/realtime_sync/param_sync_store.hpp"
 
@@ -33,6 +34,11 @@ public:
     Signal<> onClick;
 
 protected:
+    void resolveButtonColors(const ThemeTokens& theme, Color& bg, Color& fg,
+                             Color& border, float& border_w) const noexcept;
+    void drawButtonFrame(DrawList& dl, const ThemeTokens& theme, RectF rect,
+                         CornerRadii radii) const;
+
     std::string label_;
     std::string leading_icon_;
     ButtonVariant variant_{ButtonVariant::Secondary};
@@ -56,9 +62,11 @@ private:
 // 54. SegmentedButton (Default: FillAndBottomLine — subtle surface_selected + 2dp bottom accent line, ZERO checkmark!)
 class SegmentedButton : public InputControl {
 public:
+    static constexpr size_t kNoSelection = static_cast<size_t>(-1);
     explicit SegmentedButton(ApplicationContext* ctx = nullptr);
     void setSegments(std::vector<std::string> labels);
     void setSelectedIndex(size_t idx, bool emit_signal = true);
+    void clearSelection(bool emit_signal = false);
     [[nodiscard]] size_t selectedIndex() const noexcept { return selected_; }
     void setSelectionIndicator(SelectionIndicatorStyle st) noexcept { indicator_ = st; markVisualDirty(); }
     void onPointerEvent(PointerEvent& ev) override;
@@ -98,6 +106,11 @@ public:
     Signal<bool> onValueCommitted;
 
 protected:
+    void resolveButtonColors(const ThemeTokens& theme, Color& bg, Color& fg,
+                             Color& border, float& border_w) const noexcept;
+    void drawButtonFrame(DrawList& dl, const ThemeTokens& theme, RectF rect,
+                         CornerRadii radii) const;
+
     std::string label_;
     bool checked_{false};
     float check_progress_{0.0f};
@@ -251,26 +264,26 @@ private:
 };
 
 // 64. Listbox
-class Listbox : public VirtualScrollView {
+class Listbox : public SelectableListBase {
 public:
     explicit Listbox(ApplicationContext* ctx = nullptr);
     void setItems(std::vector<std::string> items);
     void setItemTooltips(std::vector<std::string> tooltips) { item_tooltips_ = std::move(tooltips); }
     void setEmptyMessage(std::string msg) { empty_message_ = std::move(msg); markVisualDirty(); }
     void setSelectedIndex(size_t idx, bool emit_signal = true);
-    [[nodiscard]] size_t selectedIndex() const noexcept { return selected_; }
+    [[nodiscard]] size_t selectedIndex() const noexcept;
     [[nodiscard]] std::string tooltipForPoint(Vec2F pos) const override;
-    void onPointerEvent(PointerEvent& ev) override;
     void onRender(DrawList& dl, const ThemeTokens& theme) override;
     [[nodiscard]] A11yRole accessibleRole() const noexcept override { return A11yRole::ListBox; }
     Signal<size_t> onSelectionChanged;
+
+protected:
+    void onPrimaryRowChanged(RowId id, int64_t idx) override;
 
 private:
     std::vector<std::string> items_;
     std::vector<std::string> item_tooltips_;
     std::string empty_message_;
-    size_t selected_{0};
-    int32_t hovered_idx_{-1};
 };
 
 // 65. InputStepper
@@ -413,11 +426,41 @@ private:
     std::string date_str_{"2026:11:20 20:30:00"};
 };
 
-// 71-73: CalendarPicker (Interactive 7x6 Monthly Grid), WheelPicker, WheelDatePicker
+// 71-73: CalendarPicker (Interactive Centered 7x6 Monthly Grid with Single & Range modes), WheelPicker, WheelDatePicker
+enum class CalendarSelectionMode : uint8_t { Single = 0, Range = 1 };
+enum class CalendarRangeEndpoint : uint8_t { Start = 0, End = 1 };
+
+struct CalendarDate {
+    int year{0};
+    int month{0};
+    int day{0};
+
+    [[nodiscard]] constexpr bool isValid() const noexcept {
+        return year > 0 && month >= 1 && month <= 12 && day >= 1 && day <= 31;
+    }
+    [[nodiscard]] constexpr int toYmdInt() const noexcept {
+        return year * 10000 + month * 100 + day;
+    }
+    constexpr bool operator==(const CalendarDate& o) const noexcept = default;
+    constexpr bool operator<(const CalendarDate& o) const noexcept {
+        return toYmdInt() < o.toYmdInt();
+    }
+    constexpr bool operator<=(const CalendarDate& o) const noexcept {
+        return toYmdInt() <= o.toYmdInt();
+    }
+};
+
 class CalendarPicker : public Picker {
 public:
     explicit CalendarPicker(ApplicationContext* ctx = nullptr);
+    void setSelectionMode(CalendarSelectionMode mode) noexcept;
+    [[nodiscard]] CalendarSelectionMode selectionMode() const noexcept { return selection_mode_; }
+    void setActiveRangeEndpoint(CalendarRangeEndpoint endpoint, bool emit_signal = false) noexcept;
+    [[nodiscard]] CalendarRangeEndpoint activeRangeEndpoint() const noexcept { return active_endpoint_; }
+
     void setYearMonthDay(int y, int m, int d, bool emit_signal = false);
+    void setDateRange(std::optional<CalendarDate> start, std::optional<CalendarDate> end, bool emit_signal = false);
+    void clearDateRange(bool emit_signal = true);
     void setViewMonth(int y, int m);
     void prevMonth();
     void nextMonth();
@@ -428,23 +471,51 @@ public:
     [[nodiscard]] int day() const noexcept { return sel_day_; }
     [[nodiscard]] int viewYear() const noexcept { return view_year_; }
     [[nodiscard]] int viewMonth() const noexcept { return view_month_; }
+    [[nodiscard]] std::optional<CalendarDate> rangeStart() const noexcept { return range_start_; }
+    [[nodiscard]] std::optional<CalendarDate> rangeEnd() const noexcept { return range_end_; }
+    [[nodiscard]] bool isAwaitingRangeEnd() const noexcept { return awaiting_range_end_; }
 
     [[nodiscard]] static int daysInMonth(int year, int month) noexcept;
     [[nodiscard]] static int weekdayOf(int year, int month, int day) noexcept; // 0=Sun..6=Sat
 
+    void applyStyleToYoga() override;
     void onPointerEvent(PointerEvent& ev) override;
     void onRender(DrawList& dl, const ThemeTokens& theme) override;
 
     Signal<int, int, int> onDateSelected; // (year, month, day)
+    Signal<std::optional<CalendarDate>, std::optional<CalendarDate>> onDateRangeSelected;
+    Signal<CalendarRangeEndpoint> onActiveEndpointChanged;
     Signal<int, int> onMonthNavigated;    // (year, month)
 
 private:
     struct CellDate { int y{0}; int m{0}; int d{0}; bool in_month{false}; };
+    struct CalendarLayout {
+        RectF prev_r;
+        RectF next_r;
+        RectF title_r;
+        RectF today_r;
+        float grid_x{0.0f};
+        float grid_y{0.0f};
+        float weekday_y{0.0f};
+        float cell_w{0.0f};
+        float cell_h{0.0f};
+        float grid_w{0.0f};
+    };
     [[nodiscard]] std::vector<CellDate> buildCells() const;
+    [[nodiscard]] CalendarLayout computeLayout() const noexcept;
+    void handleDatePicked(const CalendarDate& cd, bool emit_signal);
 
+    CalendarSelectionMode selection_mode_{CalendarSelectionMode::Single};
+    CalendarRangeEndpoint active_endpoint_{CalendarRangeEndpoint::Start};
     int sel_year_{2026};
     int sel_month_{11};
     int sel_day_{20};
+    std::optional<CalendarDate> range_start_;
+    std::optional<CalendarDate> range_end_;
+    bool awaiting_range_end_{false};
+    bool dragging_range_{false};
+    bool drag_moved_cell_{false};
+    CalendarDate drag_anchor_{};
     int view_year_{2026};
     int view_month_{11};
     int hovered_cell_{-1};

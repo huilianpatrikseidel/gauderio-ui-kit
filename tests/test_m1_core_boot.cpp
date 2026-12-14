@@ -312,7 +312,7 @@ TEST_CASE("SplashWindow localizes labels without hardcoded Portuguese and suppor
     }
 }
 
-TEST_CASE("SplashWindow::finishAndClose animates opacity fade-out, honors reduced_motion, and guards lifetime", "[splash][animation]") {
+TEST_CASE("SplashWindow::finishAndClose animates opacity fade-out and guards lifetime", "[splash][animation]") {
     // 1. Immediate close (fade_out = false)
     {
         guik::ApplicationContext app({.locale = "en-US", .headless = true});
@@ -380,20 +380,7 @@ TEST_CASE("SplashWindow::finishAndClose animates opacity fade-out, honors reduce
         CHECK(app.computePowerState() == guik::LoopPowerState::Sleeping);
     }
 
-    // 3. Reduced motion closes immediately even with fade_out = true
-    {
-        guik::ApplicationContext app({.locale = "en-US", .headless = true});
-        app.theme().setReducedMotion(true);
-        auto* splash = app.windows().createSplash({.headless_offscreen = true, .fade_out_duration_ms = 250.0f});
-        int finished_count = 0;
-        splash->onFinished.connect([&]() { ++finished_count; });
-        splash->finishAndClose(true);
-        CHECK(finished_count == 1);
-        CHECK_FALSE(splash->isFadingOut());
-        CHECK_FALSE(splash->isOpen());
-    }
-
-    // 4. Default SplashBackdropPattern::AutoByAccentHue fades monotonically in OffscreenSdfRenderer
+    // 3. Default SplashBackdropPattern::AutoByAccentHue fades monotonically in OffscreenSdfRenderer
     {
         guik::ApplicationContext app({.locale = "en-US", .headless = true});
         auto off = std::make_unique<guik::OffscreenSdfRenderer>();
@@ -469,7 +456,6 @@ TEST_CASE("AppWindowShell::bootAsync handles success, errors, exceptions, and ca
     // 1. Happy path
     {
         guik::ApplicationContext app({.locale = "en-US", .headless = true});
-        app.theme().setReducedMotion(true);
         guik::Window* main_win = nullptr;
         std::promise<void> worker_gate;
         auto gate_fut = worker_gate.get_future();
@@ -477,7 +463,7 @@ TEST_CASE("AppWindowShell::bootAsync handles success, errors, exceptions, and ca
 
         guik::AsyncBootDesc desc;
         desc.splash = {.app_name = "BootTest", .headless_offscreen = true};
-        desc.fade_out_on_success = true;
+        desc.fade_out_on_success = false;
         desc.background_init = [&](const guik::CancellationToken&, auto report) -> std::optional<std::string> {
             report(0.4f, "Loading database...", "core_db");
             report(0.9f, "Loading audio...", "audio_rt");
@@ -499,7 +485,7 @@ TEST_CASE("AppWindowShell::bootAsync handles success, errors, exceptions, and ca
         CHECK(ready_called);
         CHECK(main_win != nullptr);
         CHECK_FALSE(handle.isCancelled());
-        CHECK(handle.splash() == nullptr); // pruned after reduced-motion fade_out
+        CHECK(handle.splash() == nullptr); // pruned after finishAndClose(false)
         CHECK(app.windows().windows().size() == 1);
     }
 
@@ -586,10 +572,10 @@ TEST_CASE("AppWindowShell::bootAsync handles success, errors, exceptions, and ca
     // 5. Empty background_init path
     {
         guik::ApplicationContext app({.locale = "en-US", .headless = true});
-        app.theme().setReducedMotion(true);
         bool ready_called = false;
         guik::AsyncBootDesc desc;
         desc.splash = {.headless_offscreen = true};
+        desc.fade_out_on_success = false;
         desc.on_ready = [&]() {
             ready_called = true;
             app.windows().createWindow({.title = "ImmediateMain", .headless_offscreen = true});

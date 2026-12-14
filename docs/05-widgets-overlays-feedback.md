@@ -16,7 +16,7 @@ Todos os overlays são empilhados pelo `OverlayManager` global usando `z_layer` 
 
 ## 2. `Dialog` `[P0]`
 - **Herança:** `Overlay -> OverlayBase -> Widget`
-- **Renderização SDF & Animação:** Cartão centralizado com *Dual Kawase Backdrop Blur* (`CaptureOnOpen`), abertura suave em fade (`155 ms`, `EaseOutCubic`) e fechamento animado em fade + deslize sutil (`125 ms`, `EaseInOutCubic`, liberando `hitTestSelf` imediatamente no início do fechamento para nunca bloquear cliques). Respeita `motion.reduced_motion` e retorna a `Sleeping` (`0%` CPU) ao concluir.
+- **Renderização SDF & Animação:** Cartão centralizado com abertura suave em fade (`155 ms`, `EaseOutCubic`) e fechamento animado em fade + deslize sutil (`125 ms`, `EaseInOutCubic`, liberando `hitTestSelf` imediatamente no início do fechamento para nunca bloquear cliques), retornando a `Sleeping` (`0%` CPU) ao concluir.
 - **Estados:** `Closed`, `Opening`, `Expanded`, `Closing`, `Loading`, `ShakeReject`.
 - **Eventos:** `onConfirmed(bool ok)`, `onBeforeClose(bool& allow)`, `onOpenChanged(bool open)`.
 - **Propriedades:** `title`, `body_text`, `bodyHost()` (`Widget*` com layout Flexbox Yoga automático sem sobreposição), `dialog_size`, `confirm_label` / `cancel_label`, `animProgress()`, `close_on_backdrop` (`true`), `close_on_escape` (`true`).
@@ -24,13 +24,13 @@ Todos os overlays são empilhados pelo `OverlayManager` global usando `z_layer` 
 
 ---
 
-## 2b. `AboutDialog` `[P0 — Modal "Sobre" na Estética da SplashScreen]`
-- **Herança:** `Overlay -> OverlayBase -> Widget` (instanciado e conectado automaticamente pelo `guik::AppWindowShell` ao clicar no título da marca na `TitleBar`)
-- **Renderização SDF & Shader GPU:** Segue **exatamente a estética visual da `SplashWindow`** ([10-window-management.md](10-window-management.md)) — cartão centralizado (`536 × 312 dp`) com fundo translúcido SDF, **shader procedural animado em GPU (`drawSplashBackdrop`, 6 padrões escolhidos automaticamente pelo matiz OKLCH do acento)** rodando no teto decorativo de `30 FPS`, linha de acento superior de `2 dp` recortada nos cantos SDF, bloco tipográfico em Jost minúsculo + subtítulo + versão/engine em Space Mono sem caixa, e faixa inferior fosca com copyright, licença e botão `Fechar`.
-- **Animação & Energia:** Abertura suave (`170 ms`, `EaseOutCubic`), fechamento suave (`130 ms`, `EaseInOutCubic`) cancelando imediatamente a animação decorativa do shader para retornar o loop híbrido a **`Sleeping` (`0%` CPU)**; respeita `motion.reduced_motion` (mantém quadro estático em fase hero).
+## 2b. `AboutDialog` `[P0 — Modal "Sobre" em Abas com Licenças e Terceiros]`
+- **Herança:** `Overlay -> OverlayBase -> Widget` (instanciado e conectado automaticamente pelo `guik::AppWindowShell` ao clicar no título da marca na `TitleBar`, cujo texto passa suavemente da cor de acento (`accent.text_on_surface`) em repouso para `text.primary` no hover sem retângulo de fundo)
+- **Renderização SDF, Abas & Shader GPU:** Diferencia-se da `SplashWindow` combinando uma **faixa hero superior compacta** (`92 dp` sem subtítulo / `114 dp` com subtítulo) com o shader procedural animado (`drawSplashBackdrop`, `30 FPS`), versão em texto tipográfico limpo (sem pílula), seguida por uma **barra de abas compartilhada (`slot_strip`: `About · Third-Party · Licenses`)**, área de conteúdo rolável (badges de licença dimensionados dinamicamente pela largura real do texto com quebra de linha automática se necessário) e rodapé elevado com o botão `Close`. O `AboutDialog` injeta automaticamente os créditos das bibliotecas internas do `GUIK` (`Gauderio UI Kit` v1.0.0 — `GNU LGPL v3`, Copyright `Huilian Patrik Seidel`, além de `SDL3`, `Yoga Layout`, `FreeType`, `HarfBuzz`, `nlohmann/json` e fontes `Jost` & `Space Mono`) e os combina com os extras específicos do aplicativo (`desc_.third_party`, `app_license_body`, `third_party_notices`).
+- **Animação & Energia:** Abertura suave (`185 ms`, `EaseOutCubic`), fechamento suave (`145 ms`, `EaseInOutCubic`) cancelando imediatamente a animação decorativa do shader para retornar o loop híbrido a **`Sleeping` (`0%` CPU)**.
 - **Eventos:** `onOpenChanged(bool open)`, `onBeforeClose(bool& allow)`.
-- **Propriedades (`AboutDialogDesc`):** `app_name`, `subtitle`, `version_text`, `engine_tag`, `copyright_text`, `license_text`, `close_label`, `backdrop_pattern` (`SplashBackdropPattern::AutoByAccentHue`), `backdrop_motion_speed` (`0.65f`).
-- **Tokens:** `color.accent.primary`, `primary_hover`, `on_primary`, `color.bg.scrim`, `color.border.subtle`, `border.accent_subtle`, `color.text.primary`, `secondary`, `muted`, `radius.card`, `radius.sm`, `elevation.lg`, `typography.font_ui`, `font_mono`, `motion.reduced_motion`.
+- **Propriedades (`AboutDialogDesc`):** `app_name`, `subtitle`, `version_text`, `engine_tag`, `copyright_text`, `license_text`, `app_summary`, `app_license_body`, `third_party`, `third_party_notices`, `tab_about_label`, `tab_third_party_label`, `tab_licenses_label`, `close_label`, `backdrop_pattern`, `backdrop_motion_speed`.
+- **Tokens:** `color.accent.primary`, `text_on_surface`, `color.bg.surface`, `surface_subtle`, `surface_elevated`, `color.bg.scrim`, `color.border.subtle`, `border.accent_subtle`, `color.text.primary`, `secondary`, `muted`, `radius.card`, `radius.sm`, `elevation.lg`, `typography.font_ui`, `font_mono`.
 
 ---
 
@@ -206,18 +206,18 @@ Todos os overlays são empilhados pelo `OverlayManager` global usando `z_layer` 
 
 ## 20. `Spinner` (Wait Animation / Activity Indicator) `[P0]`
 - **Herança:** `Widget`
-- **Renderização SDF:** 100% procedural na GPU (`RingArc`, `RadialTicks`, `PulsingDots`), com **teto de 30 FPS** para economia de energia e pausa automática quando `!visible || !spinning` ou `motion.reduced_motion`.
+- **Renderização SDF:** 100% procedural na GPU (`RingArc`, `RadialTicks`, `PulsingDots`), com **teto de 30 FPS** para economia de energia e pausa automática quando `!visible || !spinning`.
 - **Estados:** `Spinning`, `Stopped`.
 - **Eventos:** Nenhum.
 - **Propriedades:** `variant` (`RingArc | RadialTicks | PulsingDots`), `size` (`24.0f`), `stroke_width` (`3.0f`), `speed_rpm` (`60.0f`), `label`.
-- **Tokens:** `color.accent.primary`, `color.bg.surface_subtle`, `color.text.secondary`, `typography.size_sm`, `spacing.xs`, `motion.reduced_motion`.
+- **Tokens:** `color.accent.primary`, `color.bg.surface_subtle`, `color.text.secondary`, `typography.size_sm`, `spacing.xs`.
 
 ---
 
 ## 21. `SkeletonScreen` `[P1]`
 - **Herança:** `Widget`
-- **Renderização SDF:** Blocos wireframe em 1 batch `SdfRoundedBox` com onda de brilho diagonal no fragment shader (**teto de 30 FPS**, desativada em `motion.reduced_motion`).
+- **Renderização SDF:** Blocos wireframe em 1 batch `SdfRoundedBox` com onda de brilho diagonal no fragment shader (**teto de 30 FPS**).
 - **Estados:** `Loading`, `Loaded`.
 - **Eventos:** Nenhum.
 - **Propriedades:** `active` (`true`), `shape` (`Rectangle | Circle | TextBlock | CustomLayout`), `line_count` (`3`), `animate_shimmer` (`true`), `shimmer_period_ms` (`1400.0f`).
-- **Tokens:** `color.bg.skeleton_base`, `skeleton_shimmer`, `radius.sm`, `md`, `pill`, `spacing.xs`, `sm`, `motion.duration_normal`, `reduced_motion`.
+- **Tokens:** `color.bg.skeleton_base`, `skeleton_shimmer`, `radius.sm`, `md`, `pill`, `spacing.xs`, `sm`, `motion.duration_normal`.

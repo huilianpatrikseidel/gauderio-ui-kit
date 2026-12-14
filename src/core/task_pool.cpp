@@ -42,6 +42,7 @@ TaskHandle TaskPool::submitTask(
     {
         std::lock_guard lk(mutex_);
         id = ++next_id_;
+        active_count_->fetch_add(1, std::memory_order_acq_rel);
         snapshots_.push_back(TaskSnapshot{id, name, priority, 0.0f, "Queued", false, false});
         pending_.push(QueuedTask{id, priority, id, std::move(name), token, std::move(work),
                                  std::move(on_complete_main_thread)});
@@ -115,7 +116,10 @@ void TaskPool::workerLoop() {
         }
 
         auto on_done = std::move(task.on_complete);
-        main_executor_.post([this, final_snap, on_done = std::move(on_done)]() {
+        auto active_counter = active_count_;
+        main_executor_.post([this, final_snap, on_done = std::move(on_done),
+                             active_counter = std::move(active_counter)]() {
+            active_counter->fetch_sub(1, std::memory_order_acq_rel);
             onTaskUpdated.emit(final_snap);
             if (on_done) on_done();
         });

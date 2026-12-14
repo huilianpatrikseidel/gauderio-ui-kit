@@ -82,6 +82,7 @@ private:
     bool sdl_initialized_{false};
     bool running_{false};
     bool debug_yoga_overlay_{false};
+    uint32_t wakeup_event_type_{0};
     LoopPowerState power_state_{LoopPowerState::Sleeping};
 
     ThemeManager theme_;

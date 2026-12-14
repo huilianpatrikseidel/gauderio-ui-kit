@@ -58,4 +58,11 @@ target_link_libraries(decent_sampler_editor PRIVATE guik::widgets_music guik::pl
 
 ## Documentação Completa
 
-Consulte o índice mestre em [docs/README.md](docs/README.md) (12 documentos técnicos + 5 mockups SVG validados + relatório empírico da Fase 0).
+Consulte o índice mestre em [docs/README.md](docs/README.md) (12 documentos técnicos + 5 mockups SVG validados + relatório empírico da Fase 0) e o histórico de versões em [CHANGELOG.md](CHANGELOG.md).
+
+---
+
+## Licença
+
+Copyright © 2026 **Huilian Patrik Seidel**.
+Distribuído sob a licença **GNU Lesser General Public License v3.0 (LGPL-3.0)**.

@@ -120,6 +120,44 @@ TEST_CASE("TaskPool executes background work and posts completion safely onto Ma
     CHECK(handle.id() != 0);
     CHECK(work_ran.load(std::memory_order_acquire));
     CHECK(main_cb_ran);
+    CHECK_FALSE(app.taskPool().hasActiveTasks());
+}
+
+TEST_CASE("Active TaskPool work prevents indefinite Sleeping state before completion drain", "[threading]") {
+    guik::ApplicationContext app({.headless = true, .task_pool_workers = 1});
+    std::atomic<bool> release_worker{false};
+    std::atomic<bool> entered_worker{false};
+    bool main_cb_ran = false;
+
+    app.taskPool().submitTask(
+        guik::TaskPriority::Normal,
+        "Slow Tile Fetch",
+        [&](const guik::CancellationToken&, auto) {
+            entered_worker.store(true, std::memory_order_release);
+            while (!release_worker.load(std::memory_order_acquire)) {
+                std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            }
+        },
+        [&]() { main_cb_ran = true; });
+
+    for (int i = 0; i < 100 && !entered_worker.load(std::memory_order_acquire); ++i) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    }
+    REQUIRE(entered_worker.load(std::memory_order_acquire));
+    CHECK(app.taskPool().hasActiveTasks());
+    CHECK(app.computePowerState() == guik::LoopPowerState::ArmedSilent);
+
+    release_worker.store(true, std::memory_order_release);
+    for (int i = 0; i < 100 && !app.mainExecutor().hasPending(); ++i) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    }
+    REQUIRE(app.mainExecutor().hasPending());
+    CHECK(app.computePowerState() == guik::LoopPowerState::ActiveVSync);
+
+    app.mainExecutor().drain();
+    CHECK(main_cb_ran);
+    CHECK_FALSE(app.taskPool().hasActiveTasks());
+    CHECK(app.computePowerState() == guik::LoopPowerState::Sleeping);
 }
 
 TEST_CASE("EmbeddedPluginHostBridge supports multiple independent ApplicationContext instances", "[plugin]") {
@@ -211,30 +249,26 @@ TEST_CASE("FontManager initializes seamlessly from embedded Jost & Space Mono wh
     CHECK(glyph->height > 0);
 }
 
-TEST_CASE("RadiusTokens regulates component radius and card radius independently with JSON roundtrip", "[theme][radius]") {
-    guik::ThemeManager tm(guik::ThemePreset::DarkStudio);
-    tm.setComponentCornerRadius(10.0f, 1.0f);
-    tm.setCardCornerRadius(2.0f);
-    CHECK(tm.current().radius.sm == Catch::Approx(10.0f));
-    CHECK(tm.current().radius.card == Catch::Approx(2.0f));
+TEST_CASE("RadiusTokens regulates component radius and card radius proportionally", "[theme][radius]") {
+    guik::RadiusTokens rt{};
+    rt.base = 10.0f;
+    rt.card_base = 2.0f;
+    rt.scale = 1.0f;
+    rt.recompute();
+    CHECK(rt.sm == Catch::Approx(10.0f));
+    CHECK(rt.card == Catch::Approx(2.0f));
 
-    tm.setComponentCornerRadius(3.0f, 1.0f);
-    tm.setCardCornerRadius(14.0f);
-    CHECK(tm.current().radius.sm == Catch::Approx(3.0f));
-    CHECK(tm.current().radius.card == Catch::Approx(14.0f));
-
-    const std::string json = tm.toJson();
-    guik::ThemeManager restored(guik::ThemePreset::LightDaylight);
-    REQUIRE(restored.fromJson(json));
-    CHECK(restored.current().radius.base == Catch::Approx(3.0f));
-    CHECK(restored.current().radius.card_base == Catch::Approx(14.0f));
-    CHECK(restored.current().radius.card == Catch::Approx(14.0f));
+    rt.base = 3.0f;
+    rt.card_base = 14.0f;
+    rt.recompute();
+    CHECK(rt.sm == Catch::Approx(3.0f));
+    CHECK(rt.md == Catch::Approx(4.5f));
+    CHECK(rt.lg == Catch::Approx(6.0f));
+    CHECK(rt.card == Catch::Approx(14.0f));
 }
 
 TEST_CASE("GpuSdfRenderer (Direct3D 11 / OpenGL 3.3 / Metal) renders antialiased curves, joined dropdown, clean segmented & text", "[gpu][d3d11][opengl][text]") {
     guik::ApplicationContext app({.initial_theme = guik::ThemePreset::DarkStudio, .headless = true});
-    app.theme().setComponentCornerRadius(12.0f, 1.0f);
-    app.theme().setCardCornerRadius(14.0f);
     auto gpu = std::make_unique<guik::GpuSdfRenderer>();
 #if !defined(_WIN32) && !defined(__APPLE__)
     if (!gpu->initialize()) {
@@ -293,7 +327,7 @@ TEST_CASE("GpuSdfRenderer (Direct3D 11 / OpenGL 3.3 / Metal) renders antialiased
     REQUIRE(w == 1040);
     REQUIRE(h == 440);
 
-    // Count bright orange text pixels inside TitleBar brand area (x: 18..200, y: 10..34)
+    // Verify resting brand accent text pixels inside TitleBar brand area (x: 18..200, y: 10..34)
     int orange_text_pixels = 0;
     for (int y = 10; y < 34; ++y) {
         for (int x = 18; x < 200; ++x) {
@@ -305,11 +339,37 @@ TEST_CASE("GpuSdfRenderer (Direct3D 11 / OpenGL 3.3 / Metal) renders antialiased
     }
     CHECK(orange_text_pixels > 150);
 
-    // Export actual GPU render-target PNG when GUIK_DUMP_GPU_PNG or GUIK_DUMP_D3D11_PNG env var is set!
+    // Export actual GPU render-target PNG before moving pointer onto brand area if requested
     const char* dump_path = std::getenv("GUIK_DUMP_GPU_PNG");
     if (!dump_path || !*dump_path) dump_path = std::getenv("GUIK_DUMP_D3D11_PNG");
     if (dump_path && *dump_path) {
         CHECK(gpu_ptr->saveOffscreenPng(win->renderSurface(), dump_path));
+    }
+
+    // Hover TitleBar brand area: verifies text highlights to text.primary with zero background pill
+    {
+        guik::PointerEvent hover_brand{};
+        hover_brand.kind = guik::PointerEventKind::Move;
+        hover_brand.pos = win->titleBar()->brandRect().center();
+        win->eventRouter().dispatchPointer(win->rootWidget(), hover_brand);
+        win->renderFrame(*gpu_ptr, app.tokens());
+        std::vector<uint8_t> hover_rgba;
+        int32_t hw = 0, hh = 0;
+        REQUIRE(gpu_ptr->readbackOffscreenRgba(win->renderSurface(), hover_rgba, hw, hh));
+        int bright_brand_pixels = 0;
+        for (int y = 10; y < 34; ++y) {
+            for (int x = 18; x < 200; ++x) {
+                const size_t off = (static_cast<size_t>(y) * hw + x) * 4u;
+                if (hover_rgba[off + 0] > 170 && hover_rgba[off + 1] > 170 && hover_rgba[off + 2] > 170) {
+                    ++bright_brand_pixels;
+                }
+            }
+        }
+        CHECK(bright_brand_pixels > 100);
+        // Top-left corner of brand pill must stay pure titlebar background (no pill rect drawn)
+        const size_t bg_off = (static_cast<size_t>(8) * hw + 10) * 4u;
+        CHECK(hover_rgba[bg_off + 0] < 35);
+        CHECK(hover_rgba[bg_off + 2] < 40);
     }
 
     // Verify animated SplashWindow keeps Hybrid Power Loop in ActiveVSync continuously (60 FPS!)
@@ -732,7 +792,7 @@ TEST_CASE("Dialog mounted in a real Window centers cleanly and lays out bodyHost
     CHECK(s2->bounds().w == Catch::Approx(504.0f));
 }
 
-TEST_CASE("Filmstrip virtualizes horizontally, scrolls by wheel, and selects items; DropdownMenu anchors cleanly", "[widgets][filmstrip][menu]") {
+TEST_CASE("ThumbnailGrid Filmstrip mode virtualizes horizontally, scrolls by wheel, and supports multi-select; DropdownMenu anchors cleanly", "[widgets][filmstrip][menu]") {
     guik::ApplicationContext app({.initial_theme = guik::ThemePreset::DarkStudio, .headless = true});
     auto offscreen = std::make_unique<guik::OffscreenSdfRenderer>();
     auto* off_ptr = offscreen.get();
@@ -745,8 +805,10 @@ TEST_CASE("Filmstrip virtualizes horizontally, scrolls by wheel, and selects ite
         .headless_offscreen = true,
     });
     win->titleBar()->setMenuLabels({"Arquivo", "Editar", "Visualizar"});
-    auto* strip = win->contentHost()->emplaceChild<guik::Filmstrip>(&app);
-    strip->setItemSize(90.0f, 78.0f);
+    auto* strip = win->contentHost()->emplaceChild<guik::ThumbnailGrid>(&app);
+    strip->setLayoutMode(guik::ThumbnailLayoutMode::Filmstrip);
+    strip->setMultiSelectEnabled(true);
+    strip->setCellSize(90.0f, 78.0f);
     std::vector<guik::ThumbnailItem> items;
     for (uint64_t i = 1; i <= 30; ++i) {
         guik::ThumbnailItem it;
@@ -768,22 +830,53 @@ TEST_CASE("Filmstrip virtualizes horizontally, scrolls by wheel, and selects ite
 
     win->renderFrame(*off_ptr, app.tokens());
 
-    // Filmstrip selection & wheel horizontal scroll
+    // Filmstrip selection, multi-select, wheel horizontal scroll & scrollToId
     uint64_t sel_id = 0;
+    std::vector<uint64_t> multi_ids;
     strip->onSelectionChanged.connect([&](uint64_t id) { sel_id = id; });
+    strip->onMultiSelectionChanged.connect([&](const std::vector<uint64_t>& ids) { multi_ids = ids; });
     guik::PointerEvent click{};
     click.kind = guik::PointerEventKind::Down;
     click.button = guik::PointerButton::Left;
     click.pos = {strip->bounds().x + 120.0f, strip->bounds().y + 30.0f}; // 2nd item
     strip->onPointerEvent(click);
+    guik::PointerEvent up{};
+    up.kind = guik::PointerEventKind::Up;
+    up.button = guik::PointerButton::Left;
+    up.pos = click.pos;
+    strip->onPointerEvent(up);
     CHECK(sel_id == 2);
-    CHECK(strip->selectedIndex() == 1);
+    CHECK(strip->selectedId() == 2);
+
+    // Shift+Click on 4th item -> range {2, 3, 4}
+    guik::PointerEvent sclick{};
+    sclick.kind = guik::PointerEventKind::Down;
+    sclick.button = guik::PointerButton::Left;
+    sclick.mods = guik::KeyMod::Shift;
+    sclick.pos = {strip->bounds().x + 310.0f, strip->bounds().y + 30.0f}; // 4th item
+    strip->onPointerEvent(sclick);
+    up.pos = sclick.pos;
+    strip->onPointerEvent(up);
+    CHECK(multi_ids == std::vector<uint64_t>{2, 3, 4});
+
+    // Primary+A selects all 30 items
+    guik::KeyEvent ka{};
+    ka.pressed = true;
+    ka.scancode = SDL_SCANCODE_A;
+    ka.mods = guik::KeyMod::Primary;
+    strip->onKeyEvent(ka);
+    CHECK(strip->selectedIds().size() == 30);
+
+    // scrollToId scrolls horizontally to far item
+    strip->scrollToId(20);
+    CHECK(strip->scrollOffset().x > 500.0f);
+    strip->setScrollOffset({0.0f, 0.0f});
 
     guik::WheelEvent wheel{};
     wheel.pos = strip->bounds().center();
     wheel.scroll_delta = {0.0f, -2.0f};
     strip->onWheelEvent(wheel);
-    CHECK(strip->scrollX() > 50.0f);
+    CHECK(strip->scrollOffset().x > 50.0f);
 
     // DropdownMenu anchored below TitleBar "Arquivo" menu handles separators & disabled items cleanly
     const auto mr = win->titleBar()->menuItemRect(0);
@@ -955,11 +1048,11 @@ TEST_CASE("AppWindowShell opens Splash-aesthetic AboutDialog on brand click and 
     guik::AppWindowShell shell(app, win, /*headless=*/true);
     shell.setAboutInfo({
         .app_name = "exif gui editor",
-        .subtitle = "batch exif & metadata workstation",
-        .version_text = "v2.0.0",
+        .subtitle = {},
+        .version_text = "v1.0.0",
         .engine_tag = "gauderio ui kit • C++20",
-        .copyright_text = "© 2026 HPS Softwares",
-        .license_text = "LGPL v3",
+        .copyright_text = "© 2026 Huilian Patrik Seidel",
+        .license_text = "GNU LGPL v3",
         .close_label = "Close",
     });
     shell.setMenus({"File", "Edit", "View"}, [](size_t idx) {
@@ -1185,4 +1278,630 @@ TEST_CASE("WaveformPlot and FilterResponsePlot render visual curves cleanly", "[
     guik::DrawList dl_fp;
     fp.onRender(dl_fp, app.tokens());
     CHECK(!dl_fp.commands().empty());
+}
+
+TEST_CASE("CalendarPicker centers grid horizontally and supports Range clicks, drag, and clear", "[widgets][calendar][range]") {
+    guik::ApplicationContext app({.headless = true});
+    auto cal = std::make_unique<guik::CalendarPicker>(&app);
+    cal->setSelectionMode(guik::CalendarSelectionMode::Range);
+    cal->setViewMonth(2026, 12); // 2026-12-01 is Tuesday (col 2, row 0)
+    cal->setBoundsDirect({0.0f, 0.0f, 420.0f, 260.0f});
+
+    // At w=420: avail_w = 396 -> cell_w = min(56, 52) = 52 -> grid_w = 364 -> grid_x = (420 - 364)/2 = 28
+    // grid_y = 56, cell_h = (260 - 56 - 24 - 8 - 6) / 6 = 27.667
+    std::optional<guik::CalendarDate> last_s, last_e;
+    int signals = 0;
+    cal->onDateRangeSelected.connect([&](std::optional<guik::CalendarDate> s, std::optional<guik::CalendarDate> e) {
+        last_s = s;
+        last_e = e;
+        ++signals;
+    });
+
+    auto sendPtr = [&](guik::PointerEventKind k, float x, float y) {
+        guik::PointerEvent ev{};
+        ev.kind = k;
+        ev.button = guik::PointerButton::Left;
+        ev.pos = {x, y};
+        cal->onPointerEvent(ev);
+    };
+
+    // Row 1 (2026-12-06..12): y = 56 + 1*27.7 + 12 = ~95.7
+    // First click col 5 (Dec 11): x = 28 + 5*52 + 26 = 314
+    sendPtr(guik::PointerEventKind::Down, 314.0f, 96.0f);
+    sendPtr(guik::PointerEventKind::Up, 314.0f, 96.0f);
+    REQUIRE(cal->rangeStart().has_value());
+    CHECK(*cal->rangeStart() == guik::CalendarDate{2026, 12, 11});
+    CHECK_FALSE(cal->rangeEnd().has_value());
+    CHECK(cal->isAwaitingRangeEnd());
+
+    // Second click earlier day col 1 (Dec 7): x = 28 + 1*52 + 26 = 106 -> swaps cleanly!
+    sendPtr(guik::PointerEventKind::Down, 106.0f, 96.0f);
+    sendPtr(guik::PointerEventKind::Up, 106.0f, 96.0f);
+    REQUIRE(cal->rangeStart().has_value());
+    REQUIRE(cal->rangeEnd().has_value());
+    CHECK(*cal->rangeStart() == guik::CalendarDate{2026, 12, 7});
+    CHECK(*cal->rangeEnd() == guik::CalendarDate{2026, 12, 11});
+    CHECK_FALSE(cal->isAwaitingRangeEnd());
+
+    // Drag gesture from col 2 row 2 (Dec 15, x=158, y=124) to col 6 row 2 (Dec 19, x=366, y=124)
+    sendPtr(guik::PointerEventKind::Down, 158.0f, 124.0f);
+    sendPtr(guik::PointerEventKind::Move, 366.0f, 124.0f);
+    sendPtr(guik::PointerEventKind::Up, 366.0f, 124.0f);
+    REQUIRE(cal->rangeStart().has_value());
+    REQUIRE(cal->rangeEnd().has_value());
+    CHECK(*cal->rangeStart() == guik::CalendarDate{2026, 12, 15});
+    CHECK(*cal->rangeEnd() == guik::CalendarDate{2026, 12, 19});
+
+    // Clear resets both dates and restores active endpoint to Start
+    cal->clearDateRange(true);
+    CHECK_FALSE(cal->rangeStart().has_value());
+    CHECK_FALSE(cal->rangeEnd().has_value());
+    CHECK_FALSE(last_s.has_value());
+    CHECK_FALSE(last_e.has_value());
+    CHECK(cal->activeRangeEndpoint() == guik::CalendarRangeEndpoint::Start);
+    CHECK(signals >= 4);
+
+    // Explicit From/To endpoint editing preserves opposite endpoint & open-ended To-only filtering
+    cal->setActiveRangeEndpoint(guik::CalendarRangeEndpoint::End, false);
+    sendPtr(guik::PointerEventKind::Down, 314.0f, 96.0f); // Dec 11 as To only!
+    sendPtr(guik::PointerEventKind::Up, 314.0f, 96.0f);
+    CHECK_FALSE(cal->rangeStart().has_value());
+    REQUIRE(cal->rangeEnd().has_value());
+    CHECK(*cal->rangeEnd() == guik::CalendarDate{2026, 12, 11});
+
+    cal->setActiveRangeEndpoint(guik::CalendarRangeEndpoint::Start, false);
+    sendPtr(guik::PointerEventKind::Down, 106.0f, 96.0f); // Dec 7 as From -> preserves Dec 11!
+    sendPtr(guik::PointerEventKind::Up, 106.0f, 96.0f);
+    REQUIRE(cal->rangeStart().has_value());
+    REQUIRE(cal->rangeEnd().has_value());
+    CHECK(*cal->rangeStart() == guik::CalendarDate{2026, 12, 7});
+    CHECK(*cal->rangeEnd() == guik::CalendarDate{2026, 12, 11});
+    CHECK(cal->activeRangeEndpoint() == guik::CalendarRangeEndpoint::End);
+
+    // Symmetry render check: header Today button & grid stay horizontally centered inside 420w
+    guik::DrawList dl;
+    cal->setDateRange(guik::CalendarDate{2026, 12, 7}, guik::CalendarDate{2026, 12, 11}, false);
+    cal->onRender(dl, app.tokens());
+    bool found_centered_today = false;
+    for (const auto& cmd : dl.commands()) {
+        if (cmd.rect.w > 350.0f && cmd.rect.w < 370.0f && cmd.rect.h == Catch::Approx(24.0f)) {
+            CHECK(cmd.rect.x == Catch::Approx(28.0f));
+            found_centered_today = true;
+        }
+    }
+    CHECK(found_centered_today);
+}
+
+TEST_CASE("ThumbnailGrid multi-select supports Shift+Click, Ctrl+Click, drag marquee, Ctrl+A, and Shift+Arrow", "[widgets][thumbnails][multiselect]") {
+    guik::ApplicationContext app({.headless = true});
+    auto grid = std::make_unique<guik::ThumbnailGrid>(&app);
+    grid->setCellSize(100.0f, 120.0f);
+    grid->setMultiSelectEnabled(true);
+
+    std::vector<guik::ThumbnailItem> items;
+    for (uint64_t i = 1; i <= 12; ++i) {
+        guik::ThumbnailItem it;
+        it.id = i;
+        it.filename = "IMG_" + std::to_string(i) + ".JPG";
+        items.push_back(std::move(it));
+    }
+    grid->setItems(std::move(items));
+    grid->setBoundsDirect({0.0f, 0.0f, 440.0f, 420.0f}); // 4 cols (stride 108 x 128), 3 rows
+
+    std::vector<uint64_t> last_multi;
+    grid->onMultiSelectionChanged.connect([&](const std::vector<uint64_t>& ids) { last_multi = ids; });
+
+    auto sendPtr = [&](guik::PointerEventKind k, float x, float y, guik::KeyMod m = guik::KeyMod::None) {
+        guik::PointerEvent ev{};
+        ev.kind = k;
+        ev.button = guik::PointerButton::Left;
+        ev.pos = {x, y};
+        ev.mods = m;
+        grid->onPointerEvent(ev);
+    };
+
+    // Click item 2 (row 0, col 1 -> x=130, y=40)
+    sendPtr(guik::PointerEventKind::Down, 130.0f, 40.0f);
+    sendPtr(guik::PointerEventKind::Up, 130.0f, 40.0f);
+    CHECK(grid->selectedIds() == std::vector<uint64_t>{2});
+
+    // Shift+Click item 7 (row 1, col 2 -> x=240, y=160) -> selects 2..7
+    sendPtr(guik::PointerEventKind::Down, 240.0f, 160.0f, guik::KeyMod::Shift);
+    sendPtr(guik::PointerEventKind::Up, 240.0f, 160.0f, guik::KeyMod::Shift);
+    CHECK(grid->selectedIds() == std::vector<uint64_t>{2, 3, 4, 5, 6, 7});
+
+    // Ctrl+Click item 4 (row 0, col 3 -> x=350, y=40) toggles 4 off
+    sendPtr(guik::PointerEventKind::Down, 350.0f, 40.0f, guik::KeyMod::Ctrl);
+    sendPtr(guik::PointerEventKind::Up, 350.0f, 40.0f, guik::KeyMod::Ctrl);
+    CHECK(grid->selectedIds() == std::vector<uint64_t>{2, 3, 5, 6, 7});
+
+    // Marquee drag from empty margin (x=4, y=4) across col 0..1 row 0..1 (to x=180, y=200) -> items 1,2,5,6
+    sendPtr(guik::PointerEventKind::Down, 4.0f, 4.0f);
+    sendPtr(guik::PointerEventKind::Move, 180.0f, 200.0f);
+    sendPtr(guik::PointerEventKind::Up, 180.0f, 200.0f);
+    CHECK(grid->selectedIds() == std::vector<uint64_t>{1, 2, 5, 6});
+
+    // Ctrl+A selects all 12
+    guik::KeyEvent ctrl_a{};
+    ctrl_a.pressed = true;
+    ctrl_a.scancode = SDL_SCANCODE_A;
+    ctrl_a.mods = guik::KeyMod::Ctrl;
+    grid->onKeyEvent(ctrl_a);
+    CHECK(grid->selectedIds().size() == 12);
+
+    // Click item 1 then Shift+Down -> selects 1..5
+    sendPtr(guik::PointerEventKind::Down, 30.0f, 40.0f);
+    sendPtr(guik::PointerEventKind::Up, 30.0f, 40.0f);
+    guik::KeyEvent s_down{};
+    s_down.pressed = true;
+    s_down.scancode = SDL_SCANCODE_DOWN;
+    s_down.mods = guik::KeyMod::Shift;
+    grid->onKeyEvent(s_down);
+    CHECK(grid->selectedIds() == std::vector<uint64_t>{1, 2, 3, 4, 5});
+}
+
+TEST_CASE("ShortcutEntry::skip_when_text_input yields Ctrl+A to focused Textbox", "[shortcuts]") {
+    guik::ShortcutManager sm;
+    int fired = 0;
+    sm.bind({
+        .command_id = "edit.select_all",
+        .label = "Select all",
+        .chord = {SDL_SCANCODE_A, guik::KeyMod::Ctrl},
+        .scope = guik::ShortcutScope::ActiveWindow,
+        .handler = [&]() { ++fired; return true; },
+        .skip_when_text_input = true,
+    });
+
+    CHECK_FALSE(sm.dispatch(SDL_SCANCODE_A, guik::KeyMod::Ctrl, true));
+    CHECK(fired == 0);
+    CHECK(sm.dispatch(SDL_SCANCODE_A, guik::KeyMod::Ctrl, false));
+    CHECK(fired == 1);
+}
+
+TEST_CASE("ThemeTokens text_on_surface passes WCAG on dark chrome and Dialog leaves TitleBar un-scrimmed", "[theme][dialog][wcag]") {
+    guik::ApplicationContext app({.initial_theme = guik::ThemePreset::DarkStudio, .headless = true});
+    app.theme().setAccentColor(guik::Color::fromHex("#2B64EB"));
+    const auto failures = guik::ThemeManager::auditWcag(app.tokens());
+    CHECK(failures.empty());
+    CHECK(guik::Color::contrastRatio(app.tokens().color.accent.text_on_surface,
+                                     app.tokens().color.window.titlebar_bg) >= 4.5f);
+    CHECK(guik::Color::contrastRatio(app.tokens().color.accent.text_on_surface,
+                                     app.tokens().color.bg.surface_elevated) >= 4.5f);
+
+    auto offscreen = std::make_unique<guik::OffscreenSdfRenderer>();
+    auto* off_ptr = offscreen.get();
+    app.setRenderer(std::move(offscreen));
+    auto* win = app.windows().createWindow({
+        .title = "exif gui editor",
+        .size = {1200, 800},
+        .chrome_mode = guik::WindowChromeMode::CustomStandard,
+        .headless_offscreen = true,
+    });
+    auto* dlg = win->rootWidget()->emplaceChild<guik::Dialog>("Filter by Date", &app);
+    dlg->setDialogSize(348.0f, 446.0f);
+    dlg->open();
+    win->renderFrame(*off_ptr, app.tokens());
+
+    // Dialog keeps full bounds for layout invariants, yet yields hitTest over WindowControls!
+    CHECK(dlg->bounds() == guik::RectF{0.0f, 0.0f, 1200.0f, 800.0f});
+    CHECK(dlg->hitTestSelf({100.0f, 100.0f}));
+    const auto wc_bounds = win->titleBar()->windowControls()->bounds();
+    CHECK_FALSE(dlg->hitTestSelf(wc_bounds.center()));
+
+    // Backdrop scrim DrawCommand starts below the 44dp TitleBar!
+    guik::DrawList dl;
+    dlg->onRender(dl, app.tokens());
+    bool checked_scrim = false;
+    for (const auto& cmd : dl.commands()) {
+        if (cmd.kind == guik::DrawCmdKind::RoundedBox &&
+            cmd.rect.w >= 1199.0f && cmd.rect.h >= 700.0f && cmd.fill_color.a > 0.01f) {
+            CHECK(cmd.rect.y >= win->titleBar()->bounds().bottom() - 0.5f);
+            checked_scrim = true;
+        }
+    }
+    CHECK(checked_scrim);
+}
+
+TEST_CASE("Label wordWrap auto-computes Yoga height and Dialog::setDialogWidth auto-sizes wrapped body", "[widgets][label][dialog][layout]") {
+    guik::ApplicationContext app({.initial_theme = guik::ThemePreset::DarkStudio, .headless = true});
+    auto offscreen = std::make_unique<guik::OffscreenSdfRenderer>();
+    auto* off_ptr = offscreen.get();
+    app.setRenderer(std::move(offscreen));
+
+    auto* win = app.windows().createWindow({
+        .title = "auto layout test",
+        .size = {900, 640},
+        .chrome_mode = guik::WindowChromeMode::CustomStandard,
+        .headless_offscreen = true,
+    });
+    auto* col = win->contentHost()->emplaceChild<guik::Container>(&app);
+    col->style().direction = guik::FlexDirection::Column;
+    col->style().width = 240.0f;
+    auto* short_lbl = col->emplaceChild<guik::Label>("Short line", &app);
+    short_lbl->setWordWrap(true);
+    auto* long_lbl = col->emplaceChild<guik::Label>(
+        "This is a significantly longer wrapped paragraph that must span multiple lines when constrained to 240dp width inside a Yoga column without clipping.",
+        &app);
+    long_lbl->setWordWrap(true);
+
+    auto* dlg = win->rootWidget()->emplaceChild<guik::Dialog>("Confirm", &app);
+    dlg->setBodyText("Multiple lines of confirmation message that automatically expand the modal height based on the chosen width.");
+    dlg->setButtons({"Cancel", "Confirm"});
+    dlg->setDialogWidth(340.0f);
+    dlg->open();
+
+    win->renderFrame(*off_ptr, app.tokens());
+
+    CHECK(long_lbl->bounds().h > short_lbl->bounds().h * 2.0f);
+    CHECK(dlg->dialogRect().w == Catch::Approx(340.0f));
+    CHECK(dlg->dialogRect().h >= 140.0f);
+}
+
+TEST_CASE("DataTable and Listbox inherit SelectableListBase multi-select and keyboard navigation", "[widgets][table][listbox][multiselect]") {
+    guik::ApplicationContext app({.initial_theme = guik::ThemePreset::DarkStudio, .headless = true});
+    auto offscreen = std::make_unique<guik::OffscreenSdfRenderer>();
+    auto* off_ptr = offscreen.get();
+    app.setRenderer(std::move(offscreen));
+
+    auto* win = app.windows().createWindow({
+        .title = "selectable list test",
+        .size = {800, 600},
+        .chrome_mode = guik::WindowChromeMode::CustomStandard,
+        .headless_offscreen = true,
+    });
+
+    auto* table = win->contentHost()->emplaceChild<guik::DataTable>(&app);
+    table->style().height = 200.0f;
+    table->setMultiSelectEnabled(true);
+    table->setColumns({{"name", "Name", 200.0f, false}});
+    table->setRows({
+        {10, {"alpha.jpg"}},
+        {20, {"beta.jpg"}},
+        {30, {"gamma.jpg"}},
+        {40, {"delta.jpg"}},
+    });
+
+    auto* list = win->contentHost()->emplaceChild<guik::Listbox>(&app);
+    list->style().height = 160.0f;
+    list->setMultiSelectEnabled(true);
+    list->setItems({"One", "Two", "Three", "Four"});
+
+    win->renderFrame(*off_ptr, app.tokens());
+
+    std::vector<guik::RowId> table_multi;
+    table->onMultiSelectionChanged.connect([&](const std::vector<guik::RowId>& ids) { table_multi = ids; });
+
+    // Click row 0 then Shift+Down -> selects {10, 20}
+    guik::PointerEvent tclick{};
+    tclick.kind = guik::PointerEventKind::Down;
+    tclick.button = guik::PointerButton::Left;
+    tclick.pos = {table->bounds().x + 20.0f, table->bounds().y + 34.0f};
+    table->onPointerEvent(tclick);
+    CHECK(table->selectedRow() == 10);
+
+    guik::KeyEvent sdown{};
+    sdown.pressed = true;
+    sdown.scancode = SDL_SCANCODE_DOWN;
+    sdown.mods = guik::KeyMod::Shift;
+    table->onKeyEvent(sdown);
+    CHECK(table_multi == std::vector<guik::RowId>{10, 20});
+
+    // Primary+A selects all 4 rows
+    guik::KeyEvent pa{};
+    pa.pressed = true;
+    pa.scancode = SDL_SCANCODE_A;
+    pa.mods = guik::KeyMod::Primary;
+    table->onKeyEvent(pa);
+    CHECK(table->selectedIds().size() == 4);
+
+    // Listbox single click then Primary+A
+    guik::PointerEvent lclick{};
+    lclick.kind = guik::PointerEventKind::Down;
+    lclick.button = guik::PointerButton::Left;
+    lclick.pos = {list->bounds().x + 20.0f, list->bounds().y + 12.0f};
+    list->onPointerEvent(lclick);
+    CHECK(list->selectedIndex() == 0);
+    list->onKeyEvent(pa);
+    CHECK(list->selectedIds().size() == 4);
+}
+
+TEST_CASE("UndoStack exposes cursor, descriptions, and multi-step jumpTo", "[undo]") {
+    guik::UndoStack stack(10, 0);
+    int val = 0;
+    stack.push(std::make_unique<guik::LambdaCommand>("Step 1", [&]() { val = 1; }, [&]() { val = 0; }));
+    stack.push(std::make_unique<guik::LambdaCommand>("Step 2", [&]() { val = 2; }, [&]() { val = 1; }));
+    stack.push(std::make_unique<guik::LambdaCommand>("Step 3", [&]() { val = 3; }, [&]() { val = 2; }));
+
+    CHECK(val == 3);
+    CHECK(stack.cursor() == 3);
+    CHECK(stack.descriptions() == std::vector<std::string>{"Step 1", "Step 2", "Step 3"});
+
+    CHECK(stack.jumpTo(1));
+    CHECK(val == 1);
+    CHECK(stack.cursor() == 1);
+
+    CHECK(stack.jumpTo(0));
+    CHECK(val == 0);
+    CHECK(stack.cursor() == 0);
+
+    CHECK(stack.jumpTo(3));
+    CHECK(val == 3);
+    CHECK(stack.cursor() == 3);
+
+    CHECK_FALSE(stack.jumpTo(3));
+}
+
+TEST_CASE("ExpandableMenu opens cascading submenu on hover and triggers submenu action", "[widgets][menu]") {
+    guik::ApplicationContext app({.initial_theme = guik::ThemePreset::DarkStudio, .headless = true});
+    auto offscreen = std::make_unique<guik::OffscreenSdfRenderer>();
+    auto* off_ptr = offscreen.get();
+    app.setRenderer(std::move(offscreen));
+
+    auto* win = app.windows().createWindow({
+        .title = "menu submenu test",
+        .size = {800, 600},
+        .chrome_mode = guik::WindowChromeMode::CustomStandard,
+        .headless_offscreen = true,
+    });
+
+    auto* menu = win->rootWidget()->emplaceChild<guik::ExpandableMenu>(&app);
+    int jumped_to = -1;
+    menu->setItems({
+        {"undo", "Undo", "", "", true, false, false, {}, {}},
+        {"history", "History", "", "", true, false, false, {
+            {"h0", "Initial state", "", "", true, false, false, {}, [&]() { jumped_to = 0; }},
+            {"h1", "Set pin", "", "", true, true, false, {}, [&]() { jumped_to = 1; }},
+        }, {}},
+    });
+    menu->openAt({40.0f, 40.0f});
+    app.pumpOnce(16.0f);
+    win->renderFrame(*off_ptr, app.tokens());
+
+    const guik::RectF box = menu->menuRect();
+    // Hover second row ("History") to open cascading submenu
+    guik::PointerEvent mv{};
+    mv.kind = guik::PointerEventKind::Move;
+    mv.pos = {box.x + 24.0f, box.y + 6.0f + 28.0f + 12.0f};
+    menu->onPointerEvent(mv);
+    app.pumpOnce(200.0f);
+    win->renderFrame(*off_ptr, app.tokens());
+
+    // Click first row ("Initial state") inside submenu
+    guik::PointerEvent mvSub{};
+    mvSub.kind = guik::PointerEventKind::Move;
+    mvSub.pos = {box.right() + 24.0f, box.y + 6.0f + 28.0f + 12.0f};
+    menu->onPointerEvent(mvSub);
+
+    guik::PointerEvent clk{};
+    clk.kind = guik::PointerEventKind::Down;
+    clk.button = guik::PointerButton::Left;
+    clk.pos = mvSub.pos;
+    menu->onPointerEvent(clk);
+
+    CHECK(jumped_to == 0);
+    CHECK_FALSE(menu->isOpen());
+}
+
+TEST_CASE("MapView supports route polyline, marker clicks, and dragging drop_pin", "[widgets][map]") {
+    guik::ApplicationContext app({.initial_theme = guik::ThemePreset::DarkStudio, .headless = true});
+    auto offscreen = std::make_unique<guik::OffscreenSdfRenderer>();
+    auto* off_ptr = offscreen.get();
+    app.setRenderer(std::move(offscreen));
+
+    auto* win = app.windows().createWindow({
+        .title = "map interactions test",
+        .size = {800, 600},
+        .chrome_mode = guik::WindowChromeMode::CustomStandard,
+        .headless_offscreen = true,
+    });
+
+    auto* map = win->contentHost()->emplaceChild<guik::MapView>(&app);
+    map->style().flex_grow = 1.0f;
+    map->setCenter(-29.718, -53.715, 14.0);
+    map->setMarkers({
+        {-29.718, -53.715, 2, true, "Santa Maria"},
+    });
+    map->setRoutePath({
+        {-29.717, -53.713},
+        {-29.719, -53.717},
+    }, true);
+    map->setDropPin(guik::GeoPin{"Pin", -29.718, -53.720});
+    win->renderFrame(*off_ptr, app.tokens());
+
+    double clicked_marker_lat = 0.0;
+    map->onMarkerClicked.connect([&](double lat, double) { clicked_marker_lat = lat; });
+
+    // Click blue marker -> emits onMarkerClicked without falling through to onMapClicked
+    const guik::Vec2F msp = map->latLonToScreen(-29.718, -53.715);
+    guik::PointerEvent ev{};
+    ev.kind = guik::PointerEventKind::Down;
+    ev.button = guik::PointerButton::Left;
+    ev.pos = msp;
+    map->onPointerEvent(ev);
+    ev.kind = guik::PointerEventKind::Up;
+    map->onPointerEvent(ev);
+    CHECK(clicked_marker_lat == Catch::Approx(-29.718));
+
+    // Drag red drop_pin -> updates pin coordinates and emits onDropPinDragged
+    double dragged_lat = 0.0;
+    double dragged_lon = 0.0;
+    map->onDropPinDragged.connect([&](double lat, double lon) {
+        dragged_lat = lat;
+        dragged_lon = lon;
+    });
+    const guik::Vec2F psp = map->latLonToScreen(-29.718, -53.720);
+    ev.kind = guik::PointerEventKind::Down;
+    ev.pos = {psp.x, psp.y - 20.0f};
+    map->onPointerEvent(ev);
+    ev.kind = guik::PointerEventKind::Move;
+    ev.pos = {psp.x + 40.0f, psp.y - 40.0f};
+    map->onPointerEvent(ev);
+    ev.kind = guik::PointerEventKind::Up;
+    map->onPointerEvent(ev);
+    CHECK(dragged_lat != 0.0);
+    CHECK(dragged_lon != 0.0);
+}
+
+TEST_CASE("TitleBar brand hover highlights text without pill rect and ScrollView preserves bar heights", "[widgets][layout][titlebar]") {
+    guik::ApplicationContext app({.initial_theme = guik::ThemePreset::DarkStudio, .headless = true});
+    auto off = std::make_unique<guik::OffscreenSdfRenderer>();
+    auto* off_ptr = off.get();
+    app.setRenderer(std::move(off));
+
+    auto* win = app.windows().createWindow({
+        .title = "test app",
+        .size = {960, 620},
+        .chrome_mode = guik::WindowChromeMode::CustomStandard,
+        .headless_offscreen = true,
+    });
+    auto* tb = win->titleBar();
+    REQUIRE(tb != nullptr);
+    auto* host = win->contentHost();
+    host->style().direction = guik::FlexDirection::Column;
+
+    auto* row = host->emplaceChild<guik::Widget>(&app);
+    row->style().flex_grow = 1.0f;
+    row->style().min_height = 0.0f;
+    row->style().direction = guik::FlexDirection::Row;
+
+    auto* sidebar = row->emplaceChild<guik::Container>(&app);
+    sidebar->style().width = 300.0f;
+    sidebar->style().min_height = 0.0f;
+    sidebar->style().direction = guik::FlexDirection::Column;
+
+    auto* scroll = sidebar->emplaceChild<guik::ScrollView>(&app);
+    scroll->style().flex_grow = 1.0f;
+    for (int i = 0; i < 16; ++i) {
+        auto* child = scroll->emplaceChild<guik::Container>(&app);
+        child->style().height = 60.0f; // 960 dp total > 620 dp window height!
+    }
+
+    auto* footer = sidebar->emplaceChild<guik::Container>(&app);
+    footer->style().flex_shrink = 0.0f;
+    footer->style().padding = guik::Insets::all(10.0f);
+    auto* btn = footer->emplaceChild<guik::Button>("Review & Export", guik::ButtonVariant::Primary, &app);
+    btn->style().height = 36.0f;
+
+    auto* status = host->emplaceChild<guik::StatusBar>(&app);
+    win->renderFrame(*off_ptr, app.tokens());
+
+    CHECK(tb->bounds().h == Catch::Approx(44.0f));
+    CHECK(status->bounds().h == Catch::Approx(26.0f));
+    CHECK(btn->bounds().h == Catch::Approx(36.0f));
+    CHECK(scroll->contentSize().y > scroll->bounds().h);
+
+    // TitleBar hover emits zero background rectangle over brandRect
+    guik::DrawList dl;
+    const auto brandPos = tb->brandRect().center();
+    guik::PointerEvent mv{};
+    mv.kind = guik::PointerEventKind::Move;
+    mv.pos = brandPos;
+    tb->onPointerEvent(mv);
+    tb->onRender(dl, app.tokens());
+    int rectsInBrand = 0;
+    bool brandHighlighted = false;
+    for (const auto& cmd : dl.commands()) {
+        if (cmd.kind == guik::DrawCmdKind::RoundedBox &&
+            std::abs(cmd.rect.x - tb->brandRect().x) < 2.0f &&
+            std::abs(cmd.rect.w - tb->brandRect().w) < 2.0f) {
+            ++rectsInBrand;
+        }
+        if (cmd.kind == guik::DrawCmdKind::Text && cmd.text_or_asset == "test app") {
+            brandHighlighted = (cmd.fill_color.r == app.tokens().color.text.primary.r &&
+                                cmd.fill_color.g == app.tokens().color.text.primary.g &&
+                                cmd.fill_color.b == app.tokens().color.text.primary.b);
+        }
+    }
+    CHECK(rectsInBrand == 0);
+    CHECK(brandHighlighted);
+}
+
+TEST_CASE("AboutDialog renders tabbed About/Third-Party/Licenses view with scrolling and credits", "[widgets][about]") {
+    guik::ApplicationContext app({.initial_theme = guik::ThemePreset::DarkStudio, .headless = true});
+    auto off = std::make_unique<guik::OffscreenSdfRenderer>();
+    auto* off_ptr = off.get();
+    app.setRenderer(std::move(off));
+
+    auto* win = app.windows().createWindow({
+        .title = "exif gui editor",
+        .size = {960, 720},
+        .chrome_mode = guik::WindowChromeMode::CustomStandard,
+        .headless_offscreen = true,
+    });
+    guik::AppWindowShell shell(app, win, true);
+    shell.setAboutInfo({
+        .app_name = "exif gui editor",
+        .subtitle = {},
+        .version_text = "v1.0.0",
+        .copyright_text = "© 2026 Huilian Patrik Seidel",
+        .license_text = "GNU LGPL v3",
+        .app_license_body = "GNU Lesser General Public License v3...",
+        .third_party = {
+            {"ExifTool", "13.59", "Artistic License / GNU GPL v1+", "Copyright (c) Phil Harvey", "Metadata read/write engine"},
+            {"stb_image", "Public Domain", "MIT / Public Domain (Unlicense)", "Sean Barrett", "Raster image decode/encode"},
+        },
+        .tab_about_label = "About",
+        .tab_third_party_label = "Third-Party",
+        .tab_licenses_label = "Licenses",
+    });
+
+    const auto credits = guik::AboutDialog::frameworkCredits();
+    REQUIRE(credits.size() >= 7);
+    CHECK(credits[0].version == "1.0.0");
+    CHECK(credits[0].license == "GNU LGPL v3");
+    CHECK(credits[0].copyright.find("Huilian Patrik Seidel") != std::string::npos);
+    auto* about = shell.aboutDialog();
+    about->open();
+    for (int i = 0; i < 15; ++i) app.pumpOnce(16.0f);
+    win->renderFrame(*off_ptr, app.tokens());
+    CHECK(about->activeTab() == 0);
+
+    // Switch across Third-Party and Licenses tabs via keyboard & verify long license pills stay within card width
+    guik::KeyEvent right1{};
+    right1.pressed = true;
+    right1.scancode = SDL_SCANCODE_RIGHT;
+    win->eventRouter().dispatchKey(win->rootWidget(), right1);
+    CHECK(about->activeTab() == 1);
+    const auto st1 = win->renderFrame(*off_ptr, app.tokens());
+    CHECK(st1.glyph_quads > 30);
+
+    const guik::RectF card_r = about->cardRect();
+    CHECK(card_r.w <= 624.0f);
+    const float unlicenseBadgeW =
+        guik::measureLayoutTextWidth(&app, "MIT / Public Domain (Unlicense)", guik::FontFamilyKind::DisplayMono, 11.0f, 500) + 20.0f;
+    CHECK(unlicenseBadgeW > 134.0f);
+    CHECK(unlicenseBadgeW < card_r.w - 48.0f);
+
+    guik::KeyEvent right2{};
+    right2.pressed = true;
+    right2.scancode = SDL_SCANCODE_RIGHT;
+    win->eventRouter().dispatchKey(win->rootWidget(), right2);
+    CHECK(about->activeTab() == 2);
+    const auto st2 = win->renderFrame(*off_ptr, app.tokens());
+    CHECK(st2.glyph_quads > 20);
+    about->close();
+}
+
+TEST_CASE("AppearanceSettingsSection exposes only Theme and fractional UI Scale without Corner Radius or Reduced Motion", "[widgets][settings]") {
+    guik::ApplicationContext app({.initial_theme = guik::ThemePreset::DarkStudio, .headless = true});
+    guik::AppearanceSettingsSection sec(&app);
+    CHECK(sec.children().size() == 2); // Theme FormField + UI Scale FormField only!
+    sec.refreshLabels("Theme", "UI Scale", {"Dark", "Light", "System"});
+
+    guik::Slider* scaleSlider = nullptr;
+    auto findSlider = [&](auto& self, const guik::Widget* node) -> void {
+        if (!node || scaleSlider) return;
+        for (const auto& sc : node->children()) {
+            if (auto* s = dynamic_cast<guik::Slider*>(sc.get())) {
+                scaleSlider = s;
+                return;
+            }
+            self(self, sc.get());
+        }
+    };
+    findSlider(findSlider, &sec);
+    REQUIRE(scaleSlider != nullptr);
+    scaleSlider->setValue(1.25, true);
+    app.theme().setUiScale(1.25f);
+    CHECK(app.tokens().effect.user_ui_scale == Catch::Approx(1.25f));
 }

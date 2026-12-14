@@ -102,7 +102,7 @@ public:
                            std::function<void(float)> on_update,
                            std::function<void()> on_complete = {},
                            bool decorative = false) {
-        if (reduced_motion_ || duration_ms <= 0.0f) {
+        if (duration_ms <= 0.0f) {
             if (on_update) on_update(to);
             if (on_complete) on_complete();
             return 0;
@@ -116,11 +116,6 @@ public:
     AnimationId startSpring(float from, float to, SpringSpec spec,
                             std::function<void(float)> on_update,
                             std::function<void()> on_complete = {}) {
-        if (reduced_motion_) {
-            if (on_update) on_update(to);
-            if (on_complete) on_complete();
-            return 0;
-        }
         const AnimationId id = ++next_id_;
         springs_.push_back(SpringEntry{id, SpringState{from, 0.0f, to}, spec,
                                        std::move(on_update), std::move(on_complete), true});
@@ -132,7 +127,6 @@ public:
         for (auto& s : springs_) if (s.id == id) s.alive = false;
     }
 
-    void setReducedMotion(bool reduced) noexcept { reduced_motion_ = reduced; }
     void setDecorativeFpsCap(uint32_t fps) noexcept { decorative_fps_cap_ = std::max<uint32_t>(1, fps); }
 
     /// Advances active animations. Returns true if a visual frame should be rendered.
@@ -224,7 +218,6 @@ private:
     std::vector<TweenEntry> tweens_;
     std::vector<SpringEntry> springs_;
     AnimationId next_id_{0};
-    bool reduced_motion_{false};
     uint32_t decorative_fps_cap_{30};
     float decorative_accum_ms_{0.0f};
 };

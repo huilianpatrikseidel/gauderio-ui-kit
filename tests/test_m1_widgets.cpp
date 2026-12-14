@@ -95,7 +95,6 @@ TEST_CASE("Label TextRole, FormField, and accent inheritance across StatusBar/Co
 
 TEST_CASE("MessageDialog supports SaveDiscardCancel and emits button callbacks cleanly", "[widgets][dialog]") {
     guik::ApplicationContext app({.headless = true});
-    app.theme().setReducedMotion(true);
 
     guik::MessageDialog dlg(&app);
     dlg.setBoundsDirect({0, 0, 800, 600});
@@ -164,8 +163,8 @@ TEST_CASE("NodeGraphCanvas supports node dragging, Bezier cable connection, sele
     canvas.setZoom(1.0f);
 
     canvas.setNodes({
-        {1, "Sampler Group", "Osc/Samples", 0, {40.0f, 60.0f}, {180.0f, 96.0f}, {}, {{"out", "Out", true}}, false, false, std::nullopt},
-        {2, "Master Out", "Output", 1, {340.0f, 60.0f}, {180.0f, 96.0f}, {{"in", "In", false}}, {}, false, false, std::nullopt},
+        {1, "Sampler Group", "Osc/Samples", 0, {40.0f, 60.0f}, {180.0f, 96.0f}, {}, {{"out", "Out", true}}, false, false, std::nullopt, {}, {}},
+        {2, "Master Out", "Output", 1, {340.0f, 60.0f}, {180.0f, 96.0f}, {{"in", "In", false}}, {}, false, false, std::nullopt, {}, {}},
     });
 
     uint64_t moved_id = 0;

@@ -112,6 +112,29 @@ public:
     [[nodiscard]] bool canUndo() const noexcept { return cursor_ > 0; }
     [[nodiscard]] bool canRedo() const noexcept { return cursor_ < history_.size(); }
     [[nodiscard]] size_t size() const noexcept { return history_.size(); }
+    [[nodiscard]] size_t cursor() const noexcept { return cursor_; }
+    [[nodiscard]] std::vector<std::string> descriptions() const {
+        std::vector<std::string> out;
+        out.reserve(history_.size());
+        for (const auto& cmd : history_) {
+            out.push_back(cmd ? cmd->description() : std::string{});
+        }
+        return out;
+    }
+    bool jumpTo(size_t target_cursor) {
+        const size_t clamped = std::min(target_cursor, history_.size());
+        if (clamped == cursor_) return false;
+        while (cursor_ > clamped) {
+            --cursor_;
+            history_[cursor_]->undo();
+        }
+        while (cursor_ < clamped) {
+            history_[cursor_]->execute();
+            ++cursor_;
+        }
+        onStackChanged.emit();
+        return true;
+    }
     [[nodiscard]] std::string undoDescription() const {
         return canUndo() ? history_[cursor_ - 1]->description() : "";
     }
@@ -131,11 +154,16 @@ private:
 
 /// Keyboard modifiers bitmask (platform-neutral, Cmd on macOS maps to Primary).
 enum class KeyMod : uint16_t {
-    None  = 0,
-    Shift = 1u << 0,
-    Ctrl  = 1u << 1,
-    Alt   = 1u << 2,
-    Super = 1u << 3
+    None    = 0,
+    Shift   = 1u << 0,
+    Ctrl    = 1u << 1,
+    Alt     = 1u << 2,
+    Super   = 1u << 3,
+#if defined(__APPLE__)
+    Primary = Super
+#else
+    Primary = Ctrl
+#endif
 };
 
 constexpr KeyMod operator|(KeyMod a, KeyMod b) noexcept {
@@ -167,6 +195,7 @@ struct ShortcutEntry {
     ShortcutChord chord;
     ShortcutScope scope{ShortcutScope::ActiveWindow};
     std::function<bool()> handler;
+    bool skip_when_text_input{false};
 };
 
 /// Scope-aware shortcut dispatcher ensuring text editors always suppress single-key transport/piano binds.
@@ -183,7 +212,8 @@ public:
     }
 
     /// Dispatches a physical key press. If `text_input_focused` is true, bare unmodified keys
-    /// in `ActiveWorkspace` scope are skipped so typing never accidentally triggers Play/Piano!
+    /// in `ActiveWorkspace` scope (and any entry marked `skip_when_text_input`) are skipped so typing
+    /// never accidentally triggers Play/Piano or hijacks text-box shortcuts like Ctrl+A!
     bool dispatch(uint32_t scancode, KeyMod mods, bool text_input_focused) {
         const ShortcutChord chord{scancode, mods};
         const bool is_unmodified_or_shift_only =
@@ -197,6 +227,7 @@ public:
             }
             for (auto& e : entries_) {
                 if (e.scope == scope && e.chord == chord && e.handler) {
+                    if (text_input_focused && e.skip_when_text_input) continue;
                     if (e.handler()) return true;
                 }
             }

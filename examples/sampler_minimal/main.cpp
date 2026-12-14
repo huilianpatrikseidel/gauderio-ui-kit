@@ -14,13 +14,11 @@ int main() {
     // Optional SplashWindow with procedural GPU shader shapes reacting to AccentColor OKLCH hue!
     auto* splash = app.windows().createSplash({
         .app_name = "decent sampler editor",
-        .subtitle = "instrument authoring studio",
-        .version_text = "v2.0.0",
+        .subtitle = {},
+        .version_text = "v1.0.0",
         .transparent_bg = true,
-        .blur_mode = guik::SplashBlurMode::OsDesktopBackdrop,
         .backdrop_pattern = guik::SplashBackdropPattern::AutoByAccentHue,
     });
-    guik::Win32WindowChrome::enableBackdropBlur(splash, true);
     splash->postProgress(0.35f, "Carregando fontes e temas...", "guik_core");
 
     auto* win = app.windows().createWindow({

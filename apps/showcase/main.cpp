@@ -112,11 +112,11 @@ ShowcaseUi buildShowcaseUi(guik::ApplicationContext& app, guik::Window* win, Vis
     ui.shell = std::make_shared<guik::AppWindowShell>(app, win, headless);
     ui.shell->setAboutInfo({
         .app_name = "decent sampler editor",
-        .subtitle = "instrument authoring studio",
-        .version_text = "v2.0.0",
+        .subtitle = {},
+        .version_text = "v1.0.0",
         .engine_tag = "gauderio ui kit • C++20",
-        .copyright_text = "© 2026 Gauderio Audio & UI",
-        .license_text = "GPU SDF Renderer • Direct3D 11 • Zero Qt",
+        .copyright_text = "© 2026 Huilian Patrik Seidel",
+        .license_text = "GNU LGPL v3",
         .close_label = "Fechar",
     });
     ui.shell->setSettingsAction("Configurações", [tb]() {
@@ -310,9 +310,11 @@ ShowcaseUi buildShowcaseUi(guik::ApplicationContext& app, guik::Window* win, Vis
 
         thumbs->setItems({t1, t2, t3, t4});
 
-        auto* filmstrip = thumb_card->emplaceChild<guik::Filmstrip>(&app);
+        auto* filmstrip = thumb_card->emplaceChild<guik::ThumbnailGrid>(&app);
+        filmstrip->setLayoutMode(guik::ThumbnailLayoutMode::Filmstrip);
+        filmstrip->setMultiSelectEnabled(true);
         filmstrip->style().height = 92.0f;
-        filmstrip->setItemSize(84.0f, 74.0f);
+        filmstrip->setCellSize(84.0f, 74.0f);
         filmstrip->setItems({t1, t2, t3, t4});
         filmstrip->setSelectedId(1, false);
         thumbs->onSelectionChanged.connect([filmstrip](uint64_t id) {
@@ -495,45 +497,17 @@ ShowcaseUi buildShowcaseUi(guik::ApplicationContext& app, guik::Window* win, Vis
     auto* cp = set_card->emplaceChild<guik::ColorPicker>(&app);
     cp->onValueChanged.connect([&app](guik::Color c) { app.theme().setAccentColor(c); });
 
-    auto* comp_rad_lbl = set_card->emplaceChild<guik::Label>(
-        "Raio dos Componentes (Botões, Inputs, Segmented, Dropdowns) — 4.0 dp", &app);
-    auto* comp_rad_slider = set_card->emplaceChild<guik::Slider>(&app);
-    comp_rad_slider->setRange(0.0, 12.0, 0.5);
-    comp_rad_slider->setValue(4.0, false);
-    comp_rad_slider->onValueChanged.connect([&app, comp_rad_lbl](double val, double) {
-        app.theme().setComponentCornerRadius(static_cast<float>(val), 1.0f);
-        std::ostringstream oss;
-        oss << "Raio dos Componentes (Botões, Inputs, Segmented, Dropdowns) — "
-            << std::fixed << std::setprecision(1) << val << " dp";
-        comp_rad_lbl->setText(oss.str());
-    });
-
-    auto* card_rad_lbl = set_card->emplaceChild<guik::Label>(
-        "Raio dos Cards & Painéis (Cards, Dialogs, SplashWindow) — 8.0 dp", &app);
-    auto* card_rad_slider = set_card->emplaceChild<guik::Slider>(&app);
-    card_rad_slider->setRange(0.0, 20.0, 0.5);
-    card_rad_slider->setValue(8.0, false);
-    card_rad_slider->onValueChanged.connect([&app, card_rad_lbl](double val, double) {
-        app.theme().setCardCornerRadius(static_cast<float>(val));
-        std::ostringstream oss;
-        oss << "Raio dos Cards & Painéis (Cards, Dialogs, SplashWindow) — "
-            << std::fixed << std::setprecision(1) << val << " dp";
-        card_rad_lbl->setText(oss.str());
-    });
-
     auto* splash_btn = set_card->emplaceChild<guik::Button>("Testar SplashWindow (Shader Procedural Ao Vivo)", guik::ButtonVariant::Primary, &app);
     splash_btn->style().width = 330.0f;
     splash_btn->onClick.connect([&app]() {
         auto* sp = app.windows().createSplash({
             .app_name = "decent sampler editor",
-            .subtitle = "instrument authoring studio",
-            .version_text = "v2.0.0",
+            .subtitle = {},
+            .version_text = "v1.0.0",
             .transparent_bg = true,
-            .blur_mode = guik::SplashBlurMode::OsDesktopBackdrop,
             .backdrop_pattern = guik::SplashBackdropPattern::AutoByAccentHue,
             .size = {548, 304},
         });
-        guik::Win32WindowChrome::enableBackdropBlur(sp, app.tokens().is_dark);
         sp->postProgress(0.18f, "Inicializando shader procedural OKLCH...", "sdf_splash_bg");
         app.taskPool().submitTask(
             guik::TaskPriority::High, "Preview Splash",
@@ -596,8 +570,8 @@ int main(int argc, char** argv) {
         // 1. Render Dark Studio SplashWindow (Orange Accent -> SilkRibbons shader!)
         auto* splash_dark = app.windows().createSplash({
             .app_name = "decent sampler editor",
-            .subtitle = "instrument authoring studio",
-            .version_text = "v2.0.0",
+            .subtitle = {},
+            .version_text = "v1.0.0",
             .transparent_bg = true,
             .backdrop_pattern = guik::SplashBackdropPattern::AutoByAccentHue,
             .size = {548, 304},
@@ -613,8 +587,8 @@ int main(int argc, char** argv) {
         app.theme().setPreset(guik::ThemePreset::LightDaylight, false);
         auto* splash_light = app.windows().createSplash({
             .app_name = "decent sampler editor",
-            .subtitle = "instrument authoring studio",
-            .version_text = "v2.0.0",
+            .subtitle = {},
+            .version_text = "v1.0.0",
             .transparent_bg = true,
             .backdrop_pattern = guik::SplashBackdropPattern::AutoByAccentHue,
             .size = {548, 304},

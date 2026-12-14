@@ -126,7 +126,7 @@ flowchart LR
 - **Renderização SDF:** Barra horizontal limpa e sóbria (`sizing.titlebar_height = 44 dp`, ou `36 dp` em diálogos) com divisor inferior sutil de `1 dp` (`color.border.subtle`). Qualquer espaço não ocupado por widgets interativos é automaticamente registrado como `HitRegion::Draggable`.
 
 #### Estrutura de Slots da `TitleBar`
-1. **Slot 1 — `brand_slot` (Esquerda):** Nome tipográfico do aplicativo em **minúsculas** (`Jost` semibold/bold na `color.accent.primary`, sem ícone de aplicativo por padrão) + ponto opcional `dirty_indicator` (`•`).
+1. **Slot 1 — `brand_slot` (Esquerda):** Nome tipográfico do aplicativo em **minúsculas** (`Jost` semibold na `color.accent.text_on_surface` em repouso, destacando diretamente para `color.text.primary` no hover sem fundo retangular) + ponto opcional `dirty_indicator` (`•`).
 2. **Slot 2 — `menu_slot` (Logo após a marca):** `MenuBar` embutido horizontalmente (*File, Edit, View...*) — colapsa automaticamente para botão hambúrguer `☰` (`DropdownMenu`) em janelas estreitas.
 3. **Slot 3 — `workspace_slot` (Centralizado):** `WorkspaceSwitcher` com abas planas limpas (`UnderlineCompact` como padrão, ex.: `1. Libraries   2. Sampling   3. Node Map   4. UI Designer   5. Code Editor`) destacadas por linha inferior de `2 dp` na cor de acento.
 4. **Slot 4 — `controls_slot` (Direita — ou Esquerda no modo macOS nativo):** `WindowControls` minimalistas (`─  □  ×`) sem botões de tema nem escala (configurações de tema/escala ficam no painel de configurações de cada aplicativo).
@@ -134,7 +134,7 @@ flowchart LR
 #### Estados
 | Estado | Gatilho | Comportamento Visual |
 | :--- | :--- | :--- |
-| `WindowActive` | Janela com foco | Fundo `color.window.titlebar_bg`, marca em `color.accent.primary`, texto `color.text.primary` |
+| `WindowActive` | Janela com foco | Fundo `color.window.titlebar_bg`, marca em `color.accent.text_on_surface` (repouso) / `color.text.primary` (hover), texto `color.text.primary` |
 | `WindowInactive` | Janela sem foco | Fundo `color.window.titlebar_bg_inactive`, texto e controles atenuados para `color.text.muted` |
 | `CompactOverflow` | Largura da janela menor que soma dos slots | Recolhe `MenuBar` em botão `☰` preservando workspaces e controles |
 | `DraggingWindow` | Arrasto nativo iniciado | Mantém feedback limpo sem disparar cliques acidentais |
@@ -292,7 +292,7 @@ Todos os tokens de `Window` + `TitleBar` (`sizing.titlebar_dialog_height`, `colo
 - **Propósito:** Componente pronto e opcional para aplicativos com inicialização de módulos/bibliotecas (ex.: **Decent Sampler Editor**). Visual limpo **100% SDF arredondado** (`radius.lg`, sem carregamento externo de SVG nem arquivos Lottie), com fundo transparente, blur mascarado, contorno `color.border.accent_subtle`, bloco tipográfico posicionado na base (nome em minúsculas `Jost`, subtítulo e versão limpa sem caixa em `Space Mono`), **shapes orgânicos animados proceduralmente via shader GPU conforme a `AccentColor` ativa**, `ProgressBar` e label de carregamento de cada módulo (atualizável via `postProgress()` thread-safe).
 
 #### Shapes Animados Procedurais por `AccentColor` (`shaders/sdf_splash_bg.glsl`)
-Em vez de embutir arquivos Lottie estáticos no framework, o fundo animado é gerado em tempo real por **um único fragment shader GPU procedural** (`< 2 KB` compilado via `sokol-shdc`, **1 draw call**, resolução infinita em qualquer DPI, teto de **30 FPS** e congelado automaticamente em um *hero frame* limpo quando `motion.reduced_motion == true`):
+Em vez de embutir arquivos Lottie estáticos no framework, o fundo animado é gerado em tempo real por **um único fragment shader GPU procedural** (`< 2 KB` compilado via `sokol-shdc`, **1 draw call**, resolução infinita em qualquer DPI, teto de **30 FPS**):
 - **Adaptação dinâmica a qualquer `AccentColor` (OKLCH):** o shader recebe a `AccentColor` atual convertida em OKLCH, deriva automaticamente 2 cores harmônicas/análogas ajustadas para a luminosidade do tema (`Dark Studio` vs. `Light Daylight`) e seleciona uma **família geométrica distinta conforme o setor de matiz (Hue)** quando `backdrop_pattern == AutoByAccentHue`:
 
 | Faixa de Matiz OKLCH (`AccentColor`) | Exemplos de Cor | Padrão Procedural (`SplashBackdropPattern`) | Visual Animado |
@@ -316,10 +316,9 @@ Em vez de embutir arquivos Lottie estáticos no framework, o fundo animado é ge
 ```cpp
 auto splash = app.windows().createSplash({
     .app_name         = "decent sampler editor",
-    .subtitle         = "instrument authoring studio",
-    .version_text     = "v2.0.0",
+    .subtitle         = {},
+    .version_text     = "v1.0.0",
     .transparent_bg   = true,
-    .blur_mode        = guik::SplashBlurMode::OsDesktopBackdrop,
     .backdrop_pattern = guik::SplashBackdropPattern::AutoByAccentHue, // muda forma + paleta pela AccentColor!
     .size             = {548, 304},
     .show_delay_ms    = 0.0f // 0 = exibe imediatamente; >0 = só aparece se boot demorar
@@ -337,7 +336,7 @@ splash->finishAndClose(/*fade_out=*/true); // Fade-out suave + exibe MainWindow
 | :--- | :--- | :--- |
 | `DelayPending` | `show_delay_ms > 0` e boot ainda rápido | Oculta; se `finishAndClose()` ocorrer antes, nem pisca na tela |
 | `Opening` | Início da exibição | Fade-in rápido (`motion.duration_fast`) |
-| `Loading` | Progresso em curso (`0.0..1.0` ou indeterminado) | Shader procedural animado a 30 FPS (ou estático em `reduced_motion`) + `ProgressBar` suave + label do módulo (`Jost`) + percentual e tag de módulo (`Space Mono`) |
+| `Loading` | Progresso em curso (`0.0..1.0` ou indeterminado) | Shader procedural animado a 30 FPS + `ProgressBar` suave + label do módulo (`Jost`) + percentual e tag de módulo (`Space Mono`) |
 | `Error` | Falha crítica no boot (`setError(msg)`) | Barra em `color.status.danger`, mensagem detalhada e botão fechar |
 | `Closing` | `finishAndClose()` chamado | Fade-out suave (`motion.duration_normal`) coordenado com a abertura da `MainWindow` |
 
@@ -353,9 +352,8 @@ splash->finishAndClose(/*fade_out=*/true); // Fade-out suave + exibe MainWindow
 | :--- | :--- | :--- | :--- |
 | `app_name` / `subtitle` / `version_text` | `std::string` | `""` | Nome em minúsculas (`Jost`), subtítulo e versão tipográfica limpa sem caixa (`Space Mono`), ancorados na parte inferior acima da faixa de progresso |
 | `backdrop_pattern` | `SplashBackdropPattern` | `AutoByAccentHue` | `AutoByAccentHue`, `SilkRibbons`, `AuroraFlow`, `HarmonicWaves`, `NebulaContours`, `AcousticRings`, `SolarCaustics` ou `None` |
-| `backdrop_motion_speed` | `float` | `1.0f` | Multiplicador de velocidade da animação procedural (ignorado se `motion.reduced_motion == true`) |
+| `backdrop_motion_speed` | `float` | `1.0f` | Multiplicador de velocidade da animação procedural |
 | `transparent_bg` | `bool` | `true` | Ativa fundo transparente real (`SDL_WINDOW_TRANSPARENT`) fora da máscara SDF `radius.lg` |
-| `blur_mode` | `SplashBlurMode` | `OsDesktopBackdrop` | `None` ou `OsDesktopBackdrop` (com fallback automático para `color.bg.glass_fallback`) |
 | `size` | `Vec2I` | `{548, 304}` | Dimensão lógica (`LogicalPx`) |
 | `show_progress_bar` / `show_percentage` | `bool` | `true` / `true` | Exibe `ProgressBar` e percentual tabular |
 | `indeterminate` | `bool` | `false` | Modo indeterminado quando o total de etapas é desconhecido |
@@ -364,4 +362,4 @@ splash->finishAndClose(/*fade_out=*/true); // Fade-out suave + exibe MainWindow
 | `allow_cancel` | `bool` | `false` | Permite cancelar inicialização com `Esc` |
 
 #### Design Tokens Consumidos
-`color.bg.surface`, `color.bg.glass_tint`, `color.bg.glass_fallback`, `color.border.accent_subtle`, `color.accent.primary`, `color.status.danger`, `color.text.primary`, `color.text.secondary`, `color.text.muted`, `typography.font_ui` (`Jost`), `typography.font_mono` (`Space Mono`), `typography.tabular_nums`, `radius.lg`, `radius.pill`, `spacing.md`, `spacing.lg`, `elevation.lg`, `effect.blur_quality`, `effect.backdrop_blur_md`, `motion.duration_fast`, `motion.duration_normal`, `motion.reduced_motion`, `motion.decorative_fps_cap`.
+`color.bg.surface`, `color.border.accent_subtle`, `color.accent.primary`, `color.status.danger`, `color.text.primary`, `color.text.secondary`, `color.text.muted`, `typography.font_ui` (`Jost`), `typography.font_mono` (`Space Mono`), `typography.tabular_nums`, `radius.lg`, `radius.pill`, `spacing.md`, `spacing.lg`, `elevation.lg`, `motion.duration_fast`, `motion.duration_normal`, `motion.decorative_fps_cap`.

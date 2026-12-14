@@ -172,18 +172,6 @@ bool Win32WindowChrome::setDarkFrame(Window* window, bool dark_theme) {
     return SUCCEEDED(hr);
 }
 
-bool Win32WindowChrome::enableBackdropBlur(Window* window, bool dark_theme) {
-    if (!window) return false;
-    HWND hwnd = static_cast<HWND>(window->nativeHandle());
-    if (!hwnd) return false;
-    setDarkFrame(window, dark_theme);
-    const MARGINS full_frame{-1, -1, -1, -1};
-    DwmExtendFrameIntoClientArea(hwnd, &full_frame);
-    constexpr DWORD kDwmwaSystemBackdropType = 38;
-    const DWORD acrylic = 3; // DWMSBT_TRANSIENTWINDOW (for translucent SplashWindow)
-    return SUCCEEDED(DwmSetWindowAttribute(hwnd, kDwmwaSystemBackdropType, &acrylic, sizeof(acrylic)));
-}
-
 bool Win32WindowChrome::setTaskbarProgress(Window* window, TaskbarProgressState state,
                                            uint64_t completed, uint64_t total) {
     if (!window) return false;
@@ -221,17 +209,6 @@ bool Win32WindowChrome::setTaskbarProgress(Window* window, TaskbarProgressState 
     return true;
 }
 
-bool Win32WindowChrome::systemPrefersDark() noexcept {
-    DWORD val = 0;
-    DWORD sz = sizeof(val);
-    if (RegGetValueW(HKEY_CURRENT_USER,
-                     L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
-                     L"AppsUseLightTheme", RRF_RT_REG_DWORD, nullptr, &val, &sz) == ERROR_SUCCESS) {
-        return val == 0;
-    }
-    return true;
-}
-
 bool Win32WindowChrome::supportsWin11SnapLayouts() noexcept {
     return true;
 }
@@ -241,9 +218,7 @@ bool Win32WindowChrome::supportsWin11SnapLayouts() noexcept {
 bool Win32WindowChrome::attach(Window*) { return false; }
 void Win32WindowChrome::detach(Window*) {}
 bool Win32WindowChrome::setDarkFrame(Window*, bool) { return false; }
-bool Win32WindowChrome::enableBackdropBlur(Window*, bool) { return false; }
 bool Win32WindowChrome::setTaskbarProgress(Window*, TaskbarProgressState, uint64_t, uint64_t) { return false; }
-bool Win32WindowChrome::systemPrefersDark() noexcept { return true; }
 bool Win32WindowChrome::supportsWin11SnapLayouts() noexcept { return false; }
 
 #endif

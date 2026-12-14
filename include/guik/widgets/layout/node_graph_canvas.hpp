@@ -56,7 +56,7 @@ struct GraphEdgeDesc {
 /// Interactive GPU SDF node-graph editor (pan/zoom grid, draggable/multi-selectable nodes,
 /// typed input/output ports, live Bezier cable patching, subgraph drill-down, deletion, and context menu).
 /// Zero hardcoded colors: node & port accents derive automatically from ThemeTokens.
-class NodeGraphCanvas : public Control {
+class NodeGraphCanvas : public InteractivePlotCanvas {
 public:
     explicit NodeGraphCanvas(ApplicationContext* ctx = nullptr);
 
@@ -70,15 +70,9 @@ public:
     [[nodiscard]] std::vector<uint64_t> selectedNodeIds() const;
     [[nodiscard]] uint64_t selectedEdgeId() const noexcept;
 
-    void setPan(Vec2F pan) noexcept { pan_ = pan; markVisualDirty(); }
-    [[nodiscard]] Vec2F pan() const noexcept { return pan_; }
-    void setZoom(float zoom) noexcept { zoom_ = std::clamp(zoom, 0.35f, 2.5f); markVisualDirty(); }
-    [[nodiscard]] float zoom() const noexcept { return zoom_; }
+    void setZoom(float zoom) noexcept { InteractivePlotCanvas::setZoom(zoom, 0.35f, 2.5f); }
     void resetView() noexcept { pan_ = {40.0f, 40.0f}; zoom_ = 1.0f; markVisualDirty(); }
     void fitToContent();
-
-    [[nodiscard]] Vec2F worldToScreen(Vec2F w) const noexcept;
-    [[nodiscard]] Vec2F screenToWorld(Vec2F s) const noexcept;
 
     void onPointerEvent(PointerEvent& ev) override;
     void onWheelEvent(WheelEvent& ev) override;
@@ -112,9 +106,6 @@ private:
 
     std::vector<GraphNodeDesc> nodes_;
     std::vector<GraphEdgeDesc> edges_;
-
-    Vec2F pan_{40.0f, 40.0f};
-    float zoom_{1.0f};
 
     bool panning_{false};
     Vec2F pan_drag_start_{};

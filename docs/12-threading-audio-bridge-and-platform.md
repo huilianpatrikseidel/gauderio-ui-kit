@@ -130,3 +130,22 @@ Caso uma aplicação construída com `guik` seja empacotada como plugin embutido
 | **Zoom contínuo em `WaveformDisplay` (via `WaveformPeakData` pré-computada)** | Laptop modesto | `< 0.5 ms` CPU/GPU por frame |
 | **Scroll em `DataTable` virtualizada com 100.000 linhas** | Laptop modesto | `60 FPS` estáveis, `< 2.0 ms` CPU |
 | **Tamanho do binário estático** (Exif Editor sem módulo musical, Release + LTO + strip) | Win64 / macOS / Linux | `<= 6 MB` (meta ideal: `2–5 MB`) |
+
+---
+
+## 5. HTTP Nativo, Auto-Updater (`latest.json`) e Kit Inno Setup 7 (`x64`)
+
+O módulo `guik_platform_extras` centraliza a camada de rede e atualização automática reutilizável por todas as aplicações construídas sobre o Gauderio UI Kit (`AppWindowShell`):
+
+- **`HttpClient` (`guik/platform/http_client.hpp`):** `httpGet(...)` em memória (tiles de mapa, manifestos JSON) e `httpDownloadFile(...)` com streaming direto para disco em blocos de 64 KiB, política automática de redirects (CDN GitHub Releases), callback de progresso e `CancellationToken`. Implementado nativamente em **WinHTTP** (Windows), **NSURLSession** (macOS) e **libcurl** (Linux).
+- **SHA-256 (`guik/core/crypto_sha256.hpp`):** `sha256Hex(...)` e `sha256File(...)` FIPS 180-4 sem dependências externas.
+- **`UpdateManager` + `UpdateDialog` (`AppWindowShell::setUpdateConfig` / `checkForUpdates`):**
+  - Lê o manifesto `latest.json` (versão `SemVer` de 3 ou 4 dígitos, changelog localizado e metadados por SO).
+  - **Windows:** baixa o instalador `.exe`, valida o SHA-256 e dispara `/SILENT /CLOSEAPPLICATIONS /RESTARTAPPLICATIONS` antes de solicitar o encerramento limpo do app.
+  - **macOS:** baixa o bundle `.dmg`/`.zip`, valida o SHA-256 e abre via Finder/Workspace.
+  - **Linux (Flatpak):** detecta sandbox via `Platform::isRunningInFlatpak()` (`/.flatpak-info` / `FLATPAK_ID`) e orienta atualização via Flathub ou `flatpak update <app-id>`.
+- **Identidade visual em Instaladores Inno Setup 7 (`x64`):**
+  - `guik_inno_splash.dll` (`tools/inno_splash_dll.cpp`, ~18 KB, zero dependência além de `USER32`/`GDI32`/`KERNEL32`) anexa via `GuikSplashAttach(HWND, bgRgb, accentRgb, patternId, fps)` ao painel lateral do Inno Setup e renderiza o shader procedural OKLCH **em tempo real** a 30 FPS usando `SetPropW` (substituindo o antigo `cerne-installer-kit`).
+  - `guik_inno_tokens --accent #RRGGBB --out installer_guik_tokens.iss` exporta diretamente da paleta `DarkStudio` (`ThemeManager`) todas as constantes `$BBGGRR` de cores e tipografia (`Jost` / `Space Mono`).
+- **`AboutDialogDesc`:** `engine_tag` inicia vazio por padrão; campos específicos de domínio (como a versão do motor ExifTool) são inseridos na aba **About** via `extra_info_rows`.
+

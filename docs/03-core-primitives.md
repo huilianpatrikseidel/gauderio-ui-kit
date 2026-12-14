@@ -188,7 +188,7 @@ Todos os eventos são **main-thread affine**, ordenados FIFO e seguros contra re
 - **Estados Derivados:** `Closed`, `Opening`, `Expanded` (Open), `Closing`.
 - **Eventos:** `onOpenChanged(bool open)`, `onBeforeClose(CloseReason, bool& allow)`, `onBackdropClick()`.
 - **Propriedades:** `open` (`bool = false`), `modal` (`bool = false`), `backdrop_dim` (`bool = false`), `backdrop_blur` (`bool = false`), `blur_snapshot_mode` (`CaptureOnOpen` para modais / `LiveCapped30Hz` opcional), `close_on_backdrop` (`bool = true`), `close_on_escape` (`bool = true`), `trap_focus` (`bool = true` se modal), `restore_focus_on_close` (`bool = true`), `z_layer` (`ZLayer`), `anchor` (`WeakRef<Widget>`), `placement` (`Placement` com auto-flip).
-- **Tokens:** `color.bg.backdrop`, `color.bg.surface_elevated`, `color.bg.glass_tint`, `color.bg.glass_fallback`, `elevation.md`, `elevation.lg`, `effect.blur_quality`, `effect.backdrop_blur_md`, `z_index.*`, `motion.duration_normal`, `motion.ease_decelerate`, `motion.ease_accelerate`.
+- **Tokens:** `color.bg.canvas`, `color.bg.surface_elevated`, `elevation.md`, `elevation.lg`, `z_index.*`, `motion.duration_normal`, `motion.ease_decelerate`, `motion.ease_accelerate`.
 
 ### 6.5 `MenuBase` (`Control -> Widget`)
 - **Estados Derivados:** `Normal`, `Expanded` + por item: `Hovered`, `Pressed`, `Disabled`, `Checked`, `Expanded` (Submenu).

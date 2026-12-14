@@ -53,27 +53,37 @@ TEST_CASE("OKLCH Dynamic Accent Color Derivation preserves WCAG contrast for arb
     }
 }
 
-TEST_CASE("Universal RadiusTokens derives all tiers from single base and scale", "[theme][radius]") {
+TEST_CASE("Universal RadiusTokens derives all tiers internally and is not exposed in ThemeManager JSON", "[theme][radius]") {
+    guik::RadiusTokens rt{};
+    rt.recompute();
+    CHECK(rt.base == Catch::Approx(4.0f));
+    CHECK(rt.sm == Catch::Approx(4.0f));
+    CHECK(rt.md == Catch::Approx(6.0f));
+    CHECK(rt.lg == Catch::Approx(8.0f));
+    CHECK(rt.card == Catch::Approx(8.0f));
+
+    rt.base = 8.0f;
+    rt.scale = 1.0f;
+    rt.recompute();
+    CHECK(rt.xs == Catch::Approx(4.0f));
+    CHECK(rt.sm == Catch::Approx(8.0f));
+    CHECK(rt.md == Catch::Approx(12.0f));
+    CHECK(rt.lg == Catch::Approx(16.0f));
+
+    rt.base = 4.0f;
+    rt.scale = 0.0f;
+    rt.recompute();
+    CHECK(rt.sm == Catch::Approx(0.0f));
+    CHECK(rt.lg == Catch::Approx(0.0f));
+
     guik::ThemeManager tm(guik::ThemePreset::DarkStudio);
-    CHECK(tm.current().radius.base == Catch::Approx(4.0f));
-    CHECK(tm.current().radius.sm == Catch::Approx(4.0f));
-    CHECK(tm.current().radius.md == Catch::Approx(6.0f));
-    CHECK(tm.current().radius.lg == Catch::Approx(8.0f));
-
-    tm.setCornerRadius(8.0f, 1.0f);
-    CHECK(tm.current().radius.xs == Catch::Approx(4.0f));
-    CHECK(tm.current().radius.sm == Catch::Approx(8.0f));
-    CHECK(tm.current().radius.md == Catch::Approx(12.0f));
-    CHECK(tm.current().radius.lg == Catch::Approx(16.0f));
-
-    tm.setCornerRadius(4.0f, 0.0f); // Sharp architectural 0dp mode
-    CHECK(tm.current().radius.sm == Catch::Approx(0.0f));
-    CHECK(tm.current().radius.lg == Catch::Approx(0.0f));
-
+    tm.setUiScale(1.15f);
     const std::string json = tm.toJson();
+    CHECK(json.find("radius_base") == std::string::npos);
+    CHECK(json.find("reduced_motion") == std::string::npos);
     guik::ThemeManager tm2(guik::ThemePreset::LightDaylight);
     REQUIRE(tm2.fromJson(json));
-    CHECK(tm2.current().radius.scale == Catch::Approx(0.0f));
+    CHECK(tm2.current().effect.user_ui_scale == Catch::Approx(1.15f));
 }
 
 TEST_CASE("Critically Damped Springs (zeta == 1.0) guarantee ZERO overshoot", "[animation][spring]") {
@@ -226,8 +236,8 @@ TEST_CASE("OffscreenSdfRenderer Golden Image Determinism across 100% and 150% DP
 
     auto* splash = app.windows().createSplash({
         .app_name = "decent sampler editor",
-        .subtitle = "instrument authoring studio",
-        .version_text = "v2.0.0",
+        .subtitle = {},
+        .version_text = "v1.0.0",
         .backdrop_pattern = guik::SplashBackdropPattern::AutoByAccentHue,
         .size = {548, 304},
         .headless_offscreen = true,

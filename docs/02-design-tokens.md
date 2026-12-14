@@ -45,12 +45,6 @@ struct SpringConfig {
     float mass{1.f};
 };
 
-enum class BlurQuality : uint8_t {
-    Off,        // Desliga Kawase Backdrop Blur e usa color.bg.glass_fallback
-    FastKawase, // 2 passes em 1/4 res (padrão seguro em GPUs integradas)
-    HighKawase  // 3 passes em 1/4 res (suavidade máxima)
-};
-
 } // namespace guik
 ```
 
@@ -90,7 +84,7 @@ app.themes().setFollowSystemAccentColor(true);
 
 Todos os 4 presets oficiais passam no teste automatizado **`guik_tests --wcag`** no CI:
 - **Dark Studio / Light Daylight / Soft Neumorphic:** texto normal **`>= 4.5:1`** (AA), bordas de entrada e ícones interativos **`>= 3.0:1`** (WCAG 1.4.11).
-- **High Contrast (`HighContrastDark` exibido abaixo; `HighContrastLight` espelhado):** texto **`>= 7.0:1`** (AAA), bordas **`>= 4.5:1`**, `effect.blur_quality = Off`, `focus_ring_width = 3.0 px`.
+- **High Contrast (`HighContrastDark` exibido abaixo; `HighContrastLight` espelhado):** texto **`>= 7.0:1`** (AAA), bordas **`>= 4.5:1`**, `focus_ring_width = 3.0 px`.
 
 ### 3.1 Cores de Superfície e Fundo (`color.bg.*`)
 
@@ -257,37 +251,32 @@ Todos os 4 presets oficiais passam no teste automatizado **`guik_tests --wcag`**
 
 ---
 
-### 3.8 Raios Universais Derivados (`radius.*`), Espaçamento, Dimensões e Bordas
+### 3.8 Raios Universais Internos (`radius.*`), Espaçamento, Dimensões e Bordas
 
-> **Variáveis Universais de Raio (Ponto Único de Controle):** Nenhum componente define raio hardcoded. Todos os raios do framework são **derivados automaticamente** de duas variáveis universais (`radius.base` e `radius.scale`) em `ThemeTokens::radius`. Alterar `themes.setCornerRadius(base_dp)` (ou `radius.scale = 0.0f` para uma estética 100% reta/quadrada) atualiza **todos os componentes simultaneamente** em tempo real.
+> **Encapsulamento Estrito de `Corner Radius` (Regulado Somente Dentro do GUIK):**
+> Nenhum componente define raio hardcoded e **nenhuma aplicação consumidora pode alterar ou persistir `Corner Radius`**. Todos os raios do framework (`xs`, `sm`, `md`, `lg`, `xl`, `card`, `pill`) são **derivados automaticamente** em `ThemeTokens::radius` (`RadiusTokens::base`, `RadiusTokens::card_base`, `RadiusTokens::scale`). Ajustar esses valores em **um único ponto dentro do GUIK** propaga automaticamente o raio e todas as suas proporções para **100% dos widgets e aplicativos dependentes**.
+>
+> De modo análogo, `Reduced Motion` foi **completamente removido**: `AppearanceSettingsSection` expõe apenas seleção de **Tema** e **UI Scale** fracionado (`0.75x .. 1.75x`, passos de `0.05x`).
 
 ```cpp
 namespace guik {
 
 struct RadiusTokens {
-    float base{4.0f};            // Variável mestra universal (dp) — alterou aqui, muda TODOS os widgets!
-    float scale{1.0f};           // Multiplicador global (0.0 = 100% reto, 1.0 = sóbrio padrão, 1.5 = mais suave)
-    bool  clamp_pills{false};    // Se true e scale == 0, até cápsulas/switches adotam cantos retos
+    float base{4.0f};      // Ajustado SOMENTE dentro do GUIK — muda TODOS os controles proporcionalmente!
+    float card_base{8.0f}; // Ajustado SOMENTE dentro do GUIK — raio padrão de Cards, Panels e Dialogs!
+    float scale{1.0f};     // Multiplicador interno (0.0 = reto, 1.0 = padrão sóbrio)
 
     // Valores derivados automaticamente por recompute() (acesso O(1) nos shaders SDF):
-    float none{0.0f};            // 0
-    float xs{2.0f};              // base * 0.50f * scale (teclas de piano, badges internos, ticks)
-    float sm{4.0f};              // base * 1.00f * scale (botões, inputs, tabs, faders, dropdowns)
-    float md{6.0f};              // base * 1.50f * scale (cards, menus, containers, pads)
-    float lg{8.0f};              // base * 2.00f * scale (janelas, dialogs, sheets)
-    float xl{12.0f};             // base * 3.00f * scale (overlays grandes)
-    float pill{9999.0f};         // Cápsula/círculo (ou 0 se clamp_pills && scale == 0)
+    float none{0.0f};
+    float xs{2.0f};        // base * 0.50f * scale (badges internos, tracks finos, ticks)
+    float sm{4.0f};        // base * 1.00f * scale (botões, inputs, tabs, dropdowns)
+    float md{6.0f};        // base * 1.50f * scale (containers médios, menus)
+    float lg{8.0f};        // base * 2.00f * scale (overlays/painéis grandes)
+    float xl{12.0f};       // base * 3.00f * scale
+    float card{8.0f};      // card_base * scale (cards, dialogs, splash/about)
+    float pill{9999.0f};
 
-    constexpr void recompute() noexcept {
-        const float k = base * scale;
-        none = 0.0f;
-        xs   = k * 0.50f;
-        sm   = k * 1.00f;
-        md   = k * 1.50f;
-        lg   = k * 2.00f;
-        xl   = k * 3.00f;
-        pill = (clamp_pills && k <= 0.0f) ? 0.0f : 9999.0f;
-    }
+    void recompute() noexcept;
 };
 
 } // namespace guik
@@ -309,10 +298,8 @@ struct RadiusTokens {
 | Grupo | Token | Valor Padrão | Papel |
 | :--- | :--- | :--- | :--- |
 | **`elevation.*`** | `none`, `sm`, `md`, `lg`, `fab` | `{0,0,0}`, `{0,1,4}`, `{0,6,16}`, `{0,14,32}`, `{0,8,20}` | Sombras analíticas SDF (desativadas no High Contrast, substituídas por bordas fortes) |
-| **`effect.*`** | `effect.user_ui_scale` | `1.0f` (`0.75f..2.0f`) | Multiplicador global de zoom da UI em tempo real |
+| **`effect.*`** | `effect.user_ui_scale` | `1.0f` (`0.75f..2.0f`) | Multiplicador global fracionado de zoom da UI em tempo real (`0.05x` na UI de configurações) |
 | | `effect.card_border_style` | `CardBorderStyle::AccentSubtle` | Controla globalmente o contorno de `Card`/`Container`: `Neutral`, `AccentSubtle` (acento sóbrio) ou `AccentSolid` (acento 100%) |
-| | `effect.blur_quality` | `FastKawase` (`Off` no High Contrast) | Qualidade global de Dual Kawase Backdrop Blur |
-| | `effect.backdrop_blur_sm` / `md` / `lg` | `6` / `12` / `20` dp | Raio lógico mapeado para passes/offsets Kawase em `1/4` res (ver [01-architecture.md](01-architecture.md#5-análise-técnica-de-blur-custo-mapeamento-kawase-e-estratégia-de-camadas)) |
 | | `effect.opacity_disabled` / `opacity_backdrop` | `0.42f` / `0.55f` | Opacidades semânticas padrão |
 | **`z_index.*`** | `base=0`, `sticky=100`, `floating=200`, `drawer=300`, `dropdown=400`, `dialog=500`, `popover=600`, `snackbar=700`, `tooltip=800` | — | Ordem determinística de empilhamento |
 
@@ -326,7 +313,7 @@ Para uma mola com rigidez $k$, amortecimento $c$ e massa $m = 1$, a razão de am
 
 | Token | Tipo | Valor Padrão | $\zeta$ | Papel |
 | :--- | :--- | :--- | :-: | :--- |
-| `motion.duration_instant` | `float` | `0.0f ms` | — | Atualizações imediatas / `reduced_motion` |
+| `motion.duration_instant` | `float` | `0.0f ms` | — | Atualizações imediatas quando `animate = false` |
 | `motion.duration_fast` | `float` | `100.0f ms` | — | Hover, press, focus ring, toggle |
 | `motion.duration_normal` | `float` | `180.0f ms` | — | Dropdowns, tooltips, accordions, tabs |
 | `motion.duration_slow` | `float` | `280.0f ms` | — | SideSheet, BottomSheet, Dialog, Carousel |
@@ -337,4 +324,3 @@ Para uma mola com rigidez $k$, amortecimento $c$ e massa $m = 1$, a razão de am
 | `motion.spring_snappy` | `SpringConfig` | `{k=400, c=40, m=1}` | **`1.00`** | Criticamente amortecida rápida (Toggle, Tecla, SegmentedButton) |
 | `motion.spring_gentle` | `SpringConfig` | `{k=225, c=30, m=1}` | **`1.00`** | Criticamente amortecida suave (SideSheet, BottomSheet, Drawer, Wheel snap — **zero overshoot**) |
 | `motion.spring_expressive` | `SpringConfig` | `{k=324, c=26, m=1}` | `0.72` | Subamortecida elástica opt-in (`XYPad` spring-back, `PieMenu`) |
-| `motion.reduced_motion` | `bool` | `false` | — | Sincronizável com o SO; zera animações decorativas |

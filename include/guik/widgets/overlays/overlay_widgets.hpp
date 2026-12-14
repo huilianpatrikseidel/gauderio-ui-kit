@@ -13,24 +13,39 @@ namespace gauderio::ui {
 class Overlay : public OverlayBase {
 public:
     explicit Overlay(ApplicationContext* ctx = nullptr);
+    ~Overlay() override;
     void setShowBackdrop(bool show) noexcept { show_backdrop_ = show; markVisualDirty(); }
+    [[nodiscard]] float animProgress() const noexcept { return anim_progress_; }
+
+    void open() override;
+    void close() override;
+    [[nodiscard]] bool hitTestSelf(Vec2F point) const noexcept override;
     void applyStyleToYoga() override;
     void syncBoundsFromYoga(Vec2F parent_origin = {0.0f, 0.0f}) override;
     void onPointerEvent(PointerEvent& ev) override;
     void onRender(DrawList& dl, const ThemeTokens& theme) override;
 
 protected:
+    [[nodiscard]] float effectiveOpacity() const noexcept;
+    void drawModalBackdrop(DrawList& dl, const ThemeTokens& theme, float opacity) const;
+
     bool show_backdrop_{true};
+    bool animate_open_close_{false};
+    float open_anim_ms_{180.0f};
+    float close_anim_ms_{145.0f};
+    float anim_progress_{0.0f};
+    AnimationId anim_id_{0};
 };
 
-// 32. Dialog (Intra-Window Modal with CaptureOnOpen Backdrop Blur, Animated Open/Close & Interactive Body!)
+// 32. Dialog (Intra-Window Modal with Scrim, Animated Open/Close & Interactive Body!)
 class Dialog : public Overlay {
 public:
     explicit Dialog(std::string title = {}, ApplicationContext* ctx = nullptr);
-    ~Dialog() override;
     void setTitle(std::string t) { title_ = std::move(t); markVisualDirty(); }
-    void setBodyText(std::string b) { body_ = std::move(b); markVisualDirty(); }
+    void setBodyText(std::string b) { body_ = std::move(b); markLayoutDirty(); markVisualDirty(); }
     void setDialogSize(float width, float height) { dialog_w_ = width; dialog_h_ = height; markLayoutDirty(); markVisualDirty(); }
+    /// Sets modal width with automatic height derived from wrapped body text, children, and buttons.
+    void setDialogWidth(float width) { dialog_w_ = width; dialog_h_ = 0.0f; markLayoutDirty(); markVisualDirty(); }
     void setButtons(std::string confirm_label, std::string cancel_label = {}) {
         confirm_label_ = std::move(confirm_label);
         cancel_label_ = std::move(cancel_label);
@@ -39,11 +54,10 @@ public:
     }
     /// Optional interactive body container placed inside the centered modal card.
     [[nodiscard]] Widget* bodyHost() const noexcept { return body_host_; }
-    [[nodiscard]] float animProgress() const noexcept { return anim_progress_; }
+    [[nodiscard]] RectF dialogRect() const noexcept;
 
     void open() override;
     void close() override;
-    [[nodiscard]] bool hitTestSelf(Vec2F point) const noexcept override;
     void applyStyleToYoga() override;
     void syncBoundsFromYoga(Vec2F parent_origin = {0.0f, 0.0f}) override;
     void onPointerEvent(PointerEvent& ev) override;
@@ -53,7 +67,7 @@ public:
     Signal<bool> onConfirmed;
 
 protected:
-    [[nodiscard]] RectF dialogRect() const noexcept;
+    [[nodiscard]] float computeAutoHeight() const noexcept;
     [[nodiscard]] RectF confirmButtonRect(RectF box) const noexcept;
     [[nodiscard]] RectF cancelButtonRect(RectF box) const noexcept;
 
@@ -65,8 +79,6 @@ protected:
     float dialog_h_{240.0f};
     int hovered_btn_{-1}; // 0=cancel, 1=confirm
     Widget* body_host_{nullptr};
-    float anim_progress_{0.0f};
-    AnimationId anim_id_{0};
 };
 
 // 32a. MessageDialog (Standardized Ok / OkCancel / YesNo / SaveDiscardCancel Modal!)
@@ -108,15 +120,34 @@ private:
     std::function<void(MessageButton)> one_shot_cb_;
 };
 
-// 32b. AboutDialog (Built-In Splash-Aesthetic Brand Modal — GPU Procedural Shader Backdrop!)
+// 32b. AboutDialog (Tabbed Brand Modal — GPU Procedural Shader Header + Third-Party & Licenses)
+struct AboutThirdPartyEntry {
+    std::string name;
+    std::string version;
+    std::string license;
+    std::string copyright;
+    std::string role;
+};
+
 struct AboutDialogDesc {
     std::string app_name{"gauderio app"};
     std::string subtitle{};
     std::string version_text{"v1.0.0"};
-    std::string engine_tag{"gauderio ui kit • C++20"};
+    std::string engine_tag{};
     std::string copyright_text{};
     std::string license_text{};
+    std::string version_label{"Version"};
+    std::string copyright_label{"Copyright"};
+    std::string license_label{"License"};
+    std::vector<std::pair<std::string, std::string>> extra_info_rows{};
+    std::string app_summary{};
+    std::string app_license_body{};
+    std::vector<AboutThirdPartyEntry> third_party{};
+    std::string third_party_notices{};
     std::string close_label{"Close"};
+    std::string tab_about_label{"About"};
+    std::string tab_third_party_label{"Third-Party"};
+    std::string tab_licenses_label{"Licenses"};
     SplashBackdropPattern backdrop_pattern{SplashBackdropPattern::AutoByAccentHue};
     float backdrop_motion_speed{0.65f};
 };
@@ -126,28 +157,40 @@ public:
     explicit AboutDialog(ApplicationContext* ctx = nullptr);
     ~AboutDialog() override;
 
-    void setInfo(AboutDialogDesc desc) { desc_ = std::move(desc); markVisualDirty(); }
+    void setInfo(AboutDialogDesc desc);
     [[nodiscard]] const AboutDialogDesc& info() const noexcept { return desc_; }
-    [[nodiscard]] float animProgress() const noexcept { return anim_progress_; }
+    [[nodiscard]] size_t activeTab() const noexcept { return active_tab_; }
+    void setActiveTab(size_t tab_index, bool animate = true);
     [[nodiscard]] RectF cardRect() const noexcept;
+    [[nodiscard]] static std::vector<AboutThirdPartyEntry> frameworkCredits();
 
     void open() override;
     void close() override;
-    [[nodiscard]] bool hitTestSelf(Vec2F point) const noexcept override;
-    void syncBoundsFromYoga(Vec2F parent_origin = {0.0f, 0.0f}) override;
     void onPointerEvent(PointerEvent& ev) override;
+    void onWheelEvent(WheelEvent& ev) override;
     void onKeyEvent(KeyEvent& ev) override;
     void onRender(DrawList& dl, const ThemeTokens& theme) override;
 
 private:
     void startBackdropAnimation();
     void stopBackdropAnimation();
+    [[nodiscard]] RectF tabBarRect(RectF card) const noexcept;
+    [[nodiscard]] RectF bodyViewportRect(RectF card) const noexcept;
     [[nodiscard]] RectF closeButtonRect(RectF card) const noexcept;
+    [[nodiscard]] float measureContentHeight(RectF body_r, const ThemeTokens& theme) const;
+    [[nodiscard]] RectF scrollbarThumbRect(RectF body_r, float content_h) const noexcept;
 
     AboutDialogDesc desc_{};
+    size_t active_tab_{0};
+    float tab_indicator_pos_{0.0f};
+    uint64_t tab_anim_id_{0};
+    int32_t hovered_tab_{-1};
     bool close_hovered_{false};
-    float anim_progress_{0.0f};
-    AnimationId anim_id_{0};
+    float scroll_y_{0.0f};
+    float content_h_cache_{0.0f};
+    bool dragging_scroll_{false};
+    float drag_start_y_{0.0f};
+    float drag_start_scroll_{0.0f};
     float shader_time_sec_{1.8f};
     AnimationId backdrop_anim_id_{0};
 };
@@ -219,12 +262,16 @@ public:
 
 protected:
     [[nodiscard]] int32_t hitItemIndex(Vec2F pos) const noexcept;
+    [[nodiscard]] RectF submenuRect() const noexcept;
+    [[nodiscard]] int32_t hitSubmenuIndex(Vec2F pos) const noexcept;
 
     Vec2F anchor_pos_{0.0f, 0.0f};
     float min_width_{224.0f};
     bool anchored_{false};
     float anim_progress_{0.0f};
     AnimationId anim_id_{0};
+    int32_t open_submenu_index_{-1};
+    int32_t hovered_submenu_item_{-1};
 };
 
 // 38. DropdownMenu, 39. ContextualMenu, 40. Submenu, 41. Megamenu, 42. PieMenu
@@ -344,11 +391,11 @@ private:
     std::string label_;
 };
 
-// 50. Spinner (30 FPS Decorative Cap, Respects reduced_motion!)
+// 50. Spinner (30 FPS Decorative Cap)
 class Spinner : public Widget {
 public:
     explicit Spinner(float size_dp = 24.0f, ApplicationContext* ctx = nullptr);
-    void advanceAngle(float dt_sec, bool reduced_motion) noexcept;
+    void advanceAngle(float dt_sec) noexcept;
     void onRender(DrawList& dl, const ThemeTokens& theme) override;
 
 private:

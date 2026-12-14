@@ -30,12 +30,33 @@ if (Test-Path $tc) {
     $env:PATH = (($extra | Where-Object { Test-Path $_ }) -join ';') + ';' + $env:PATH
 }
 
-$depsDir = (Join-Path $env:USERPROFILE '.local\guik-deps') -replace '\\','/'
+$WorkspaceDeps = Join-Path (Split-Path -Parent $repoRoot) '.guik-deps'
+$UserDeps = Join-Path $env:USERPROFILE '.local\guik-deps'
+$ConfigArgs = @('--preset', $Preset)
+if (Test-Path (Join-Path $WorkspaceDeps 'sdl3-src')) {
+    $ConfigArgs += "-DGUIK_DEPS_DIR=$($WorkspaceDeps -replace '\\','/')"
+} elseif (Test-Path (Join-Path $UserDeps 'sdl3-src')) {
+    $ConfigArgs += "-DGUIK_DEPS_DIR=$($UserDeps -replace '\\','/')"
+}
+
 Write-Host "[guik] Configuring preset: $Preset" -ForegroundColor Cyan
-cmake --preset $Preset "-DFETCHCONTENT_BASE_DIR=$depsDir"
+& cmake @ConfigArgs
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+$LocalDepsDir = Join-Path $repoRoot "build\$Preset\_deps"
+if (Test-Path $LocalDepsDir) {
+    foreach ($srcDir in (Get-ChildItem $LocalDepsDir -Directory -Filter '*-src' -ErrorAction SilentlyContinue)) {
+        $target = Join-Path $WorkspaceDeps $srcDir.Name
+        if (-not (Test-Path $target)) {
+            New-Item -ItemType Directory -Force -Path $WorkspaceDeps | Out-Null
+            Copy-Item -Path $srcDir.FullName -Destination $target -Recurse
+        }
+    }
+}
 
 Write-Host "[guik] Building preset: $Preset" -ForegroundColor Cyan
 cmake --build --preset $Preset
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 $binDir = Join-Path $repoRoot "build\$Preset"
 

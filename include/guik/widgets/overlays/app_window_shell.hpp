@@ -10,14 +10,15 @@
 
 #include "guik/core/application.hpp"
 #include "guik/core/signal.hpp"
+#include "guik/platform/update_manager.hpp"
 #include "guik/platform/win32_chrome.hpp"
 #include "guik/widgets/overlays/overlay_widgets.hpp"
+#include "guik/widgets/overlays/update_dialog.hpp"
 
 namespace gauderio::ui {
 
 struct AsyncBootDesc {
     SplashWindowDesc splash{};
-    bool enable_backdrop_blur{true};
     bool fade_out_on_success{true};
     bool close_splash_on_error{false};
     std::function<std::optional<std::string>(
@@ -77,6 +78,12 @@ public:
     /// Configures (or updates) the built-in AboutDialog shown when clicking the TitleBar brand title.
     void setAboutInfo(AboutDialogDesc desc);
 
+    /// Configures (or updates) the built-in UpdateManager + UpdateDialog for GitHub Releases self-updates.
+    void setUpdateConfig(UpdateConfig cfg, UpdateDialogLabels labels = {});
+
+    /// Checks for updates asynchronously; silent mode only prompts if a non-skipped update is found.
+    void checkForUpdates(bool silent = false);
+
     /// Configures (or updates) the TitleBar Settings gear trailing button.
     void setSettingsAction(std::string tooltip, std::function<void()> on_click);
 
@@ -91,6 +98,8 @@ public:
     [[nodiscard]] Window* window() const noexcept { return win_; }
     [[nodiscard]] DropdownMenu* topMenu() const noexcept { return top_menu_; }
     [[nodiscard]] AboutDialog* aboutDialog() const noexcept { return about_dlg_; }
+    [[nodiscard]] UpdateManager* updateManager() noexcept { return update_mgr_.get(); }
+    [[nodiscard]] UpdateDialog* updateDialog() const noexcept { return update_dlg_; }
     [[nodiscard]] int32_t activeMenuIndex() const noexcept { return active_menu_idx_; }
 
 private:
@@ -101,9 +110,12 @@ private:
     bool chrome_attached_{false};
     bool last_dark_frame_{true};
     bool has_about_info_{false};
+    bool last_check_silent_{false};
 
     DropdownMenu* top_menu_{nullptr};
     AboutDialog* about_dlg_{nullptr};
+    std::shared_ptr<UpdateManager> update_mgr_;
+    UpdateDialog* update_dlg_{nullptr};
     MenuBuilder menu_builder_;
     std::function<void()> settings_cb_;
     int32_t active_menu_idx_{-1};

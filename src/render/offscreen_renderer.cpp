@@ -1,4 +1,5 @@
 #include "guik/render/offscreen_renderer.hpp"
+#include "guik/core/splash_shader_cpu.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -452,14 +453,18 @@ FrameStats OffscreenSdfRenderer::renderFrame(SurfaceHandle surface, const DrawLi
 
             case DrawCmdKind::SplashBackdrop: {
                 ++stats.sdf_primitives;
-                const auto pal = deriveSplashPalette(
+                const auto pal_tok = deriveSplashPalette(
                     cmd.fill_color, static_cast<SplashBackdropPattern>(static_cast<uint8_t>(cmd.param_b)),
                     cmd.is_light_theme);
-                const Color c_pri = Color::fromLinear(pal.primary);
-                const Color c_ha  = Color::fromLinear(pal.harmonic_a);
-                const Color c_hb  = Color::fromLinear(pal.harmonic_b);
-                const int pat_id = static_cast<int>(pal.pattern) - 1;
-                const float t = cmd.param_a * 0.45f;
+                const Color c_pri = Color::fromLinear(pal_tok.primary);
+                const Color c_ha  = Color::fromLinear(pal_tok.harmonic_a);
+                const Color c_hb  = Color::fromLinear(pal_tok.harmonic_b);
+                const splash_cpu::Palette pal{
+                    {c_pri.r, c_pri.g, c_pri.b, 1.0f},
+                    {c_ha.r, c_ha.g, c_ha.b, 1.0f},
+                    {c_hb.r, c_hb.g, c_hb.b, 1.0f},
+                    static_cast<int>(pal_tok.pattern) - 1,
+                };
                 const Vec2F half{rect.w * 0.5f, rect.h * 0.5f};
                 const Vec2F ctr = rect.center();
 
@@ -474,64 +479,14 @@ FrameStats OffscreenSdfRenderer::renderFrame(SurfaceHandle surface, const DrawLi
                         const float d = sdRoundedBox({x + 0.5f - ctr.x, y + 0.5f - ctr.y}, half, radii);
                         if (d > 0.5f) continue;
                         const float uv_x = (x - rect.x) / std::max(1.0f, rect.w);
-                        const float right_mask = smoothstep(0.42f, 0.86f, uv_x) * (1.0f - smoothstep(0.50f, 0.68f, uv_y)) * 0.62f;
-                        if (right_mask <= 0.002f) continue;
-
-                        const float px = (uv_x - 0.76f) * 2.4f;
-                        const float py = (uv_y - 0.36f) * 2.0f;
                         float r = 0, g = 0, b = 0, a = 0;
-
-                        if (pat_id <= 0) { // SilkRibbons — silky smooth translucent folds
-                            const float w1 = std::sin(py * 2.4f + t) * 0.28f + std::cos(py * 1.3f - t * 0.7f) * 0.14f;
-                            const float w2 = std::cos(py * 2.0f - t * 0.85f) * 0.30f + std::sin(py * 2.9f + t * 0.5f) * 0.11f;
-                            const float d1 = std::abs(px - w1);
-                            const float d2 = std::abs(px - w2 - 0.24f);
-                            const float f1 = std::exp(-d1 * 3.4f);
-                            const float f2 = std::exp(-d2 * 3.8f);
-                            const float cr = std::exp(-d1 * 22.0f) * 0.72f + std::exp(-d2 * 20.0f) * 0.50f;
-                            r = c_pri.r * f1 * 0.58f + c_ha.r * f2 * 0.52f + (c_hb.r * 0.65f + 0.35f) * cr;
-                            g = c_pri.g * f1 * 0.58f + c_ha.g * f2 * 0.52f + (c_hb.g * 0.65f + 0.35f) * cr;
-                            b = c_pri.b * f1 * 0.58f + c_ha.b * f2 * 0.52f + (c_hb.b * 0.65f + 0.35f) * cr;
-                            a = std::clamp((f1 * 0.44f + f2 * 0.40f + cr * 0.48f) * right_mask, 0.0f, 0.86f);
-                        } else if (pat_id == 1) { // AuroraFlow — soft sweeping vertical curtains
-                            const float c1 = std::sin(px * 2.8f + py * 1.4f + t) * 0.25f;
-                            const float c2 = std::cos(px * 2.1f - py * 1.9f - t * 0.8f) * 0.25f;
-                            const float d1 = std::abs(px + c1);
-                            const float d2 = std::abs(px - 0.26f + c2);
-                            const float b1 = std::exp(-d1 * 3.0f);
-                            const float b2 = std::exp(-d2 * 3.5f);
-                            const float rd = std::exp(-d1 * 18.0f) * 0.65f;
-                            r = c_pri.r * b1 * 0.54f + c_ha.r * b2 * 0.50f + c_hb.r * rd;
-                            g = c_pri.g * b1 * 0.54f + c_ha.g * b2 * 0.50f + c_hb.g * rd;
-                            b = c_pri.b * b1 * 0.54f + c_ha.b * b2 * 0.50f + c_hb.b * rd;
-                            a = std::clamp((b1 * 0.40f + b2 * 0.38f + rd * 0.45f) * right_mask, 0.0f, 0.82f);
-                        } else {
-                            const float dist = std::sqrt(px * px + py * py);
-                            const float wv = std::pow(0.5f + 0.5f * std::cos(dist * 16.0f - t * 2.5f), 5.0f);
-                            const float gl = std::exp(-dist * 1.3f);
-                            r = c_pri.r * (gl * 0.45f + wv * 0.7f) + c_ha.r * wv * 0.3f;
-                            g = c_pri.g * (gl * 0.45f + wv * 0.7f) + c_ha.g * wv * 0.3f;
-                            b = c_pri.b * (gl * 0.45f + wv * 0.7f) + c_ha.b * wv * 0.3f;
-                            a = std::clamp((gl * 0.35f + wv * 0.48f) * right_mask, 0.0f, 0.80f);
-                        }
-
-                        if (cmd.is_light_theme) a *= 0.62f;
+                        splash_cpu::evalSplashPixel(
+                            uv_x, uv_y, cmd.param_a, pal, cmd.is_light_theme,
+                            splash_cpu::MaskMode::CardRightWeighted, r, g, b, a);
                         a *= std::clamp(cmd.fill_color.a, 0.0f, 1.0f);
-                        blendPixel(pixelAt(x, y), Color{std::min(1.0f, r), std::min(1.0f, g), std::min(1.0f, b), a}, 1.0f);
-                    }
-                }
-                break;
-            }
-
-            case DrawCmdKind::BackdropBlur: {
-                ++stats.sdf_primitives;
-                const int32_t x0 = std::max<int32_t>(static_cast<int32_t>(clip.x), static_cast<int32_t>(rect.x));
-                const int32_t y0 = std::max<int32_t>(static_cast<int32_t>(clip.y), static_cast<int32_t>(rect.y));
-                const int32_t x1 = std::min<int32_t>(static_cast<int32_t>(clip.right()), static_cast<int32_t>(rect.right()));
-                const int32_t y1 = std::min<int32_t>(static_cast<int32_t>(clip.bottom()), static_cast<int32_t>(rect.bottom()));
-                for (int32_t y = y0; y < y1; ++y) {
-                    for (int32_t x = x0; x < x1; ++x) {
-                        blendPixel(pixelAt(x, y), cmd.fill_color, 1.0f);
+                        if (a > 0.001f) {
+                            blendPixel(pixelAt(x, y), Color{r, g, b, a}, 1.0f);
+                        }
                     }
                 }
                 break;

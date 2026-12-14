@@ -5,17 +5,21 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <unordered_set>
 #include <vector>
 
 #include "guik/core/primitives/widget.hpp"
+#include "guik/widgets/inputs/input_widgets.hpp"
+#include "guik/widgets/layout/selectable_list_base.hpp"
 #include "guik/core/task_pool.hpp"
 
 namespace gauderio::ui {
 
 class OffscreenSdfRenderer;
 
-// 1. Container
+// 1. Container (Corner radius comes strictly from internal GUIK ShapeRadius tokens)
 enum class ContainerVariant : uint8_t { Transparent = 0, Surface, Elevated, Subtle };
+enum class ShapeRadius : uint8_t { Default = 0, None, Xs, Sm, Md, Lg, Card, Pill };
 
 class Container : public Widget {
 public:
@@ -24,7 +28,7 @@ public:
     [[nodiscard]] ContainerVariant variant() const noexcept { return variant_; }
     void setBackground(std::optional<Color> bg) { bg_ = bg; markVisualDirty(); }
     void setBorder(std::optional<Color> bdr, float width = 1.0f) { border_ = bdr; border_w_ = width; markVisualDirty(); }
-    void setCornerRadius(float r) { radius_override_ = r; markVisualDirty(); }
+    void setShapeRadius(ShapeRadius r) noexcept { shape_radius_ = r; markVisualDirty(); }
     void onRender(DrawList& dl, const ThemeTokens& theme) override;
 
 protected:
@@ -32,7 +36,7 @@ protected:
     std::optional<Color> bg_;
     std::optional<Color> border_;
     float border_w_{1.0f};
-    std::optional<float> radius_override_;
+    ShapeRadius shape_radius_{ShapeRadius::Default};
 };
 
 // 2. Label / RichText
@@ -67,13 +71,18 @@ public:
     void setFontWeight(int w) { font_weight_ = w; custom_font_weight_ = true; markLayoutDirty(); markVisualDirty(); }
     void setFontFamily(FontFamilyKind f) { family_ = f; custom_family_ = true; markLayoutDirty(); markVisualDirty(); }
     void setAlign(TextAlignH h, TextAlignV v = TextAlignV::Middle) { align_h_ = h; align_v_ = v; markVisualDirty(); }
-    void setWordWrap(bool wrap) { word_wrap_ = wrap; markLayoutDirty(); markVisualDirty(); }
+    void setWordWrap(bool wrap);
     [[nodiscard]] bool wordWrap() const noexcept { return word_wrap_; }
     [[nodiscard]] A11yRole accessibleRole() const noexcept override { return A11yRole::Label; }
     void applyStyleToYoga() override;
     void onRender(DrawList& dl, const ThemeTokens& theme) override;
 
 private:
+    void resolveTypography(float& eff_size, int& eff_weight, FontFamilyKind& eff_fam,
+                           Color* role_col, const ThemeTokens* theme) const noexcept;
+    static YGSize yogaMeasure(YGNodeConstRef node, float width, YGMeasureMode widthMode,
+                              float height, YGMeasureMode heightMode);
+
     std::string text_;
     std::vector<RichSpan> spans_;
     std::optional<TextRole> role_;
@@ -133,13 +142,13 @@ class Image : public Widget {
 public:
     using Widget::Widget;
     void setTexture(TextureHandle tex) { texture_ = tex; markVisualDirty(); }
-    void setCornerRadius(float r) { radius_ = r; markVisualDirty(); }
+    void setShapeRadius(ShapeRadius r) noexcept { shape_radius_ = r; markVisualDirty(); }
     [[nodiscard]] A11yRole accessibleRole() const noexcept override { return A11yRole::Image; }
     void onRender(DrawList& dl, const ThemeTokens& theme) override;
 
 private:
     TextureHandle texture_{0};
-    float radius_{0.0f};
+    ShapeRadius shape_radius_{ShapeRadius::None};
 };
 
 // 5. Card (Respects global theme.effect.card_border_style: Neutral | AccentSubtle | AccentSolid!)
@@ -392,12 +401,10 @@ protected:
 
 class AnchorLink : public Link { public: using Link::Link; };
 
-class BackToTopButton : public Control {
+class BackToTopButton : public Button {
 public:
-    using Control::Control;
-    void onPointerEvent(PointerEvent& ev) override;
+    explicit BackToTopButton(ApplicationContext* ctx = nullptr);
     void onRender(DrawList& dl, const ThemeTokens& theme) override;
-    Signal<> onClick;
 };
 
 class Carousel : public Control {
@@ -427,25 +434,26 @@ struct TableRow {
     std::vector<std::string> cells;
 };
 
-class DataTable : public VirtualScrollView {
+class DataTable : public SelectableListBase {
 public:
     explicit DataTable(ApplicationContext* ctx = nullptr);
     void setColumns(std::vector<TableColumn> cols) { columns_ = std::move(cols); markVisualDirty(); }
     void setRows(std::vector<TableRow> rows);
     void setVirtualRowProvider(size_t total_rows, std::function<TableRow(size_t)> provider);
-    void setSelectedRow(RowId id) { selected_row_ = id; markVisualDirty(); onSelectionChanged.emit(id); }
-    [[nodiscard]] RowId selectedRow() const noexcept { return selected_row_; }
+    void setSelectedRow(RowId id, bool emit_signal = true);
+    [[nodiscard]] RowId selectedRow() const noexcept { return selectedId(); }
     [[nodiscard]] A11yRole accessibleRole() const noexcept override { return A11yRole::Table; }
-    void onPointerEvent(PointerEvent& ev) override;
     void onRender(DrawList& dl, const ThemeTokens& theme) override;
     Signal<RowId> onSelectionChanged;
+
+protected:
+    [[nodiscard]] RowId rowIdAtIndex(size_t idx) const override;
+    void onPrimaryRowChanged(RowId id, int64_t idx) override;
 
 private:
     std::vector<TableColumn> columns_;
     std::vector<TableRow> rows_;
     std::function<TableRow(size_t)> virtual_provider_;
-    RowId selected_row_{0};
-    int64_t hovered_row_idx_{-1};
     float header_height_{28.0f};
     float row_height_{26.0f};
 };
@@ -460,7 +468,7 @@ struct TreeNode {
     bool expanded{true};
 };
 
-class TreeView : public VirtualScrollView {
+class TreeView : public SelectableListBase {
 public:
     explicit TreeView(ApplicationContext* ctx = nullptr);
     void setNodes(std::vector<TreeNode> nodes);
@@ -469,10 +477,12 @@ public:
     void onRender(DrawList& dl, const ThemeTokens& theme) override;
     Signal<uint64_t> onSelectionChanged;
 
+protected:
+    [[nodiscard]] RowId rowIdAtIndex(size_t idx) const override;
+    void onPrimaryRowChanged(RowId id, int64_t idx) override;
+
 private:
     std::vector<TreeNode> nodes_;
-    uint64_t selected_id_{0};
-    int32_t hovered_idx_{-1};
 };
 
 // 25. ThumbnailGrid (2D O(visible) Virtualized Grid for Exif GUI Editor!)
@@ -497,6 +507,11 @@ struct ThumbnailItem {
     bool is_video{false};
 };
 
+enum class ThumbnailLayoutMode : uint8_t {
+    Grid = 0,
+    Filmstrip
+};
+
 class ThumbnailGrid : public VirtualScrollView {
 public:
     explicit ThumbnailGrid(ApplicationContext* ctx = nullptr);
@@ -504,69 +519,66 @@ public:
     void setItemTexture(uint64_t id, TextureHandle tex, Vec2I pixel_size = {});
     void setTileSize(float sz);
     void setCellSize(float cell_w, float cell_h);
+    void setLayoutMode(ThumbnailLayoutMode mode);
+    [[nodiscard]] ThumbnailLayoutMode layoutMode() const noexcept { return layout_mode_; }
+
+    void setMultiSelectEnabled(bool enabled) noexcept { multi_select_ = enabled; markVisualDirty(); }
+    [[nodiscard]] bool multiSelectEnabled() const noexcept { return multi_select_; }
+
     void setSelectedId(uint64_t id, bool emit_signal = false);
+    void setSelectedIds(std::vector<uint64_t> ids, uint64_t primary_id = 0, bool emit_signal = false);
+    void selectAll(bool emit_signal = true);
+    void clearSelection(bool emit_signal = true);
+    void scrollToId(uint64_t id);
+
     [[nodiscard]] uint64_t selectedId() const noexcept { return selected_id_; }
+    [[nodiscard]] const std::vector<uint64_t>& selectedIds() const noexcept { return selected_ids_; }
+    [[nodiscard]] bool isSelected(uint64_t id) const noexcept { return id != 0 && selected_id_set_.contains(id); }
     [[nodiscard]] size_t itemCount() const noexcept { return items_.size(); }
+
+    [[nodiscard]] bool isFocusable() const noexcept override { return enabled_; }
+    [[nodiscard]] std::string tooltipForPoint(Vec2F pos) const override;
+    void applyStyleToYoga() override;
     void syncBoundsFromYoga(Vec2F parent_origin = {0.0f, 0.0f}) override;
     void onPointerEvent(PointerEvent& ev) override;
+    void onKeyEvent(KeyEvent& ev) override;
     void onRender(DrawList& dl, const ThemeTokens& theme) override;
-    void onRenderOverlay(DrawList& dl, const ThemeTokens& theme) override;
+
     Signal<uint64_t> onSelectionChanged;
+    Signal<const std::vector<uint64_t>&> onMultiSelectionChanged;
     Signal<size_t, size_t> onVisibleRangeChanged;
 
 private:
     void recomputeGridMetrics();
     [[nodiscard]] size_t computeColumns() const noexcept;
+    [[nodiscard]] float effectiveCellHeight() const noexcept;
+    [[nodiscard]] int32_t indexOfId(uint64_t id) const noexcept;
+    [[nodiscard]] int32_t hitTile(Vec2F pos) const noexcept;
+    [[nodiscard]] RectF tileContentRect(size_t idx) const noexcept;
+    [[nodiscard]] VisibleRange computeVisibleRange() const noexcept;
+    [[nodiscard]] Vec2F screenToContent(Vec2F pos) const noexcept;
+    void ensureIndexVisible(size_t idx);
+    void applySelectionState(std::vector<uint64_t> ids, uint64_t primary_id, bool emit_signal);
 
     std::vector<ThumbnailItem> items_;
+    ThumbnailLayoutMode layout_mode_{ThumbnailLayoutMode::Grid};
+    bool enabled_{true};
+    bool multi_select_{false};
     uint64_t selected_id_{0};
+    uint64_t anchor_id_{0};
+    std::vector<uint64_t> selected_ids_;
+    std::unordered_set<uint64_t> selected_id_set_;
     int32_t hovered_idx_{-1};
-    Vec2F last_pointer_{};
+    bool drag_candidate_{false};
+    bool marquee_selecting_{false};
+    bool marquee_additive_{false};
+    Vec2F drag_start_pos_{};
+    Vec2F drag_start_content_{};
+    Vec2F drag_end_content_{};
+    std::vector<uint64_t> pre_drag_selection_;
     float cell_w_{122.0f};
     float cell_h_{138.0f};
     float cell_gap_{8.0f};
-    size_t last_vis_first_{0};
-    size_t last_vis_last_{0};
-};
-
-// 25b. Filmstrip (Horizontal Virtualized Media Strip — reuses ThumbnailItem!)
-class Filmstrip : public Control {
-public:
-    explicit Filmstrip(ApplicationContext* ctx = nullptr);
-    void setItems(std::vector<ThumbnailItem> items);
-    void setItemTexture(uint64_t id, TextureHandle tex, Vec2I pixel_size = {});
-    void setItemSize(float item_w, float item_h);
-    void setSelectedId(uint64_t id, bool emit_signal = false);
-    [[nodiscard]] uint64_t selectedId() const noexcept { return selected_id_; }
-    [[nodiscard]] int32_t selectedIndex() const noexcept;
-    [[nodiscard]] size_t itemCount() const noexcept { return items_.size(); }
-    void scrollToId(uint64_t id);
-    void setScrollX(float x) noexcept;
-    [[nodiscard]] float scrollX() const noexcept { return scroll_x_; }
-
-    void syncBoundsFromYoga(Vec2F parent_origin = {0.0f, 0.0f}) override;
-    void onPointerEvent(PointerEvent& ev) override;
-    void onWheelEvent(WheelEvent& ev) override;
-    void onRender(DrawList& dl, const ThemeTokens& theme) override;
-
-    Signal<uint64_t> onSelectionChanged;
-    Signal<size_t, size_t> onVisibleRangeChanged;
-
-private:
-    void clampScroll() noexcept;
-    [[nodiscard]] RectF horizontalScrollbarThumbRect() const noexcept;
-    [[nodiscard]] int32_t hitItem(Vec2F pos) const noexcept;
-
-    std::vector<ThumbnailItem> items_;
-    uint64_t selected_id_{0};
-    int32_t hovered_idx_{-1};
-    float item_w_{96.0f};
-    float item_h_{82.0f};
-    float gap_{8.0f};
-    float scroll_x_{0.0f};
-    bool dragging_hbar_{false};
-    float drag_hbar_start_x_{0.0f};
-    float drag_hbar_start_scroll_{0.0f};
     size_t last_vis_first_{0};
     size_t last_vis_last_{0};
 };
@@ -633,6 +645,11 @@ struct GeoMarker {
     std::string label;
 };
 
+struct GeoRoutePoint {
+    double lat{0.0};
+    double lon{0.0};
+};
+
 class MapView : public Control {
 public:
     explicit MapView(ApplicationContext* ctx = nullptr);
@@ -644,6 +661,11 @@ public:
 
     void setPins(std::vector<GeoPin> pins) { pins_ = std::move(pins); markVisualDirty(); }
     void setMarkers(std::vector<GeoMarker> markers) { markers_ = std::move(markers); markVisualDirty(); }
+    void setRoutePath(std::vector<GeoRoutePoint> route, bool dashed = true) {
+        route_path_ = std::move(route);
+        route_dashed_ = dashed;
+        markVisualDirty();
+    }
     void setDropPin(std::optional<GeoPin> pin) { drop_pin_ = std::move(pin); markVisualDirty(); }
     [[nodiscard]] const std::optional<GeoPin>& dropPin() const noexcept { return drop_pin_; }
     void setAttributionText(std::string text) { attribution_ = std::move(text); markVisualDirty(); }
@@ -665,6 +687,8 @@ public:
     void onRender(DrawList& dl, const ThemeTokens& theme) override;
 
     Signal<double, double> onMapClicked; // (lat, lon) on tap without drag
+    Signal<double, double> onDropPinDragged; // (lat, lon) when existing drop_pin is dragged
+    Signal<double, double> onMarkerClicked; // (lat, lon) when an existing marker is clicked
     Signal<double, double, double> onViewportChanged; // (lat, lon, zoom)
 
 private:
@@ -673,11 +697,14 @@ private:
     double zoom_{12.0};
     std::vector<GeoPin> pins_;
     std::vector<GeoMarker> markers_;
+    std::vector<GeoRoutePoint> route_path_;
+    bool route_dashed_{true};
     std::optional<GeoPin> drop_pin_;
     std::string attribution_{"© OpenStreetMap contributors"};
     std::shared_ptr<IMapTileProvider> provider_;
 
     bool dragging_{false};
+    bool dragging_pin_{false};
     bool moved_during_drag_{false};
     Vec2F drag_start_pos_{};
     Vec2D drag_start_world_{};

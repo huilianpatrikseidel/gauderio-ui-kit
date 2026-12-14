@@ -11,8 +11,8 @@ Catálogo completo de widgets estruturais, navegação, exibição básica, tabe
 - **Renderização SDF:** `SdfRoundedBox` (ou `SdfNeumorphicBox`), clipping opcional (`scissor` ou SDF clip). `< 0.1%` CPU em repouso.
 - **Estados:** `Normal`, `Hovered` (se interativo), `Focused` (`focus_within`), `Disabled`.
 - **Eventos:** `onChildAdded(WidgetId)`, `onChildRemoved(WidgetId)`, `onLayoutComputed(RectF)`.
-- **Propriedades:** `variant` (`Transparent | Surface | Subtle | Outlined | Elevated | NeumorphicOutset | NeumorphicInset | Glass`, padrão `Surface`), `clip_children` (`bool = false`), `scrollable` (`bool = false` — acopla **`ScrollView` não-virtualizado** para conteúdos de altura livre), `corner_radius` (`radius.md`), `border_visible` (`bool = true`).
-- **Tokens:** `color.bg.surface`, `surface_subtle`, `surface_elevated`, `surface_hover`, `glass_tint`, `glass_fallback`, `color.border.subtle`, `default`, `strong`, `neu.*`, `radius.md`, `border.width_thin`, `spacing.md`, `elevation.sm`, `effect.blur_quality`, `effect.backdrop_blur_md`, `effect.opacity_disabled`.
+- **Propriedades:** `variant` (`Transparent | Surface | Elevated | Subtle`), `clip_children` (`bool = false`), `shape_radius` (`ShapeRadius = Default | None | Xs | Sm | Md | Lg | Card | Pill` — derivado sempre dos tokens internos do GUIK), `border`.
+- **Tokens:** `color.bg.surface`, `surface_subtle`, `surface_elevated`, `color.border.subtle`, `default`, `radius.*`, `spacing.md`.
 
 ---
 
@@ -41,8 +41,8 @@ Catálogo completo de widgets estruturais, navegação, exibição básica, tabe
 - **Renderização SDF:** `SdfTexturedQuad` com recorte arredondado opcional, carregamento assíncrono via `TaskPool` (exibe `SkeletonScreen` ou placeholder enquanto decodifica) e suporte a assets `@1x/@2x` para HiDPI. *(Para zoom/pan/tiling de fotos 50–100 MP, use `ImageViewport`.)*
 - **Estados:** `Loading`, `Loaded`, `Error` (exibe ícone `image-off` fallback).
 - **Eventos:** `onLoadComplete(Vec2I size_px)`, `onLoadError(std::string_view reason)`.
-- **Propriedades:** `source` (`ImageSource`: path, memória ou `ImageHandle`), `fit` (`Contain | Cover | Fill | ScaleDown`), `corner_radius` (`CornerRadius = radius.none`), `tint` (`std::optional<Color>`), `placeholder_icon` (`std::string = "image"`), `async_decode` (`bool = true`).
-- **Tokens:** `color.bg.surface_subtle`, `color.bg.skeleton_base`, `color.text.muted`, `radius.*`.
+- **Propriedades:** `texture`, `shape_radius` (`ShapeRadius = None`), `tint`.
+- **Tokens:** `color.bg.surface_subtle`, `color.border.subtle`, `radius.*`.
 
 ---
 
@@ -254,23 +254,16 @@ Catálogo completo de widgets estruturais, navegação, exibição básica, tabe
 
 ---
 
-### 25. `ThumbnailGrid` `[P0 — Exif]`
+### 25. `ThumbnailGrid` `[P0 — Exif / Media]`
 - **Herança:** `VirtualScrollView -> ScrollView -> Widget`
-- **Renderização SDF:** Grade virtualizada **2D** (`O(visíveis)` no render e `O(1)` no hit-test), colunas responsivas pela largura da viewport, atualização individual de textura GPU via `setItemTexture(id, tex, pixel_size)` com preservação de proporção (*aspect-fit*), badges superior-direito (ex.: status/GPS com cores customizadas) e superior-esquerdo (`left_badge_text`, ex.: `"XMP"`), indicador de vídeo (`show_play_indicator`), ponto GPS (`show_geo_dot`), até 3 linhas de texto (`filename`, `secondary_text`, `tertiary_text`) e tooltip SDF em `onRenderOverlay`.
+- **Renderização SDF:** Grade virtualizada **2D** (`ThumbnailLayoutMode::Grid`) ou faixa horizontal 1D (`ThumbnailLayoutMode::Filmstrip`), ambas com renderização `O(visíveis)` e hit-test `O(1)`:
+  - No modo `Grid`, organiza colunas responsivas pela largura da viewport com rolagem vertical e tooltips via `Window` (`tooltipForPoint`).
+  - No modo `Filmstrip`, virtualiza horizontalmente com rolagem pela roda do mouse (vertical ou horizontal), barra horizontal arrastável e `scrollToId(id)`.
+  - Em ambos os modos compartilha seleção múltipla (`setMultiSelectEnabled(true)`: clique, `Shift+Clique`, `Primary+Clique`, `Primary+A`, teclado direcional e arrasto *marquee*), atualização individual de textura GPU via `setItemTexture(id, tex, pixel_size)` com preservação de proporção (*aspect-fit*), badges superior-direito e superior-esquerdo (`left_badge_text`), indicador de vídeo (`show_play_indicator`), ponto GPS (`show_geo_dot`) e até 3 linhas de texto.
 - **Estados:** Por célula: `PlaceholderLoading` (`placeholder_ext`), `Loaded`, `Hovered`, `Selected`, `Focused`.
-- **Eventos:** `onSelectionChanged(uint64_t id)`, `onVisibleRangeChanged(size_t first, size_t last)` (dispara priorização de decodificação assíncrona no `TaskPool` do aplicativo).
-- **Propriedades:** `setItems(std::vector<ThumbnailItem>)`, `setCellSize(w, h)` / `setTileSize(sz)`, `setSelectedId(id, emit_signal)`, `setItemTexture(id, tex, size)`.
+- **Eventos:** `onSelectionChanged(uint64_t id)`, `onMultiSelectionChanged(const std::vector<uint64_t>& ids)`, `onVisibleRangeChanged(size_t first, size_t last)`.
+- **Propriedades:** `setLayoutMode(ThumbnailLayoutMode::Grid | Filmstrip)`, `setMultiSelectEnabled(bool)`, `setItems(std::vector<ThumbnailItem>)`, `setCellSize(w, h)` / `setTileSize(sz)`, `setSelectedId(id, emit_signal)`, `setSelectedIds(ids, primary_id, emit_signal)`, `scrollToId(id)`, `setItemTexture(id, tex, size)`.
 - **Tokens:** `color.bg.canvas`, `surface`, `surface_selected`, `color.border.default`, `focus`, `color.accent.primary`, `color.text.primary`, `muted`, `radius.sm`, `spacing.sm`, `typography.size_xs`.
-
----
-
-### 25b. `Filmstrip` `[P0 — Exif / Media]`
-- **Herança:** `Control -> Widget`
-- **Renderização SDF:** Faixa horizontal virtualizada (`O(visíveis)`) que compartilha exatamente a mesma struct `ThumbnailItem` da `ThumbnailGrid` — ideal para barras de seleção na base de áreas de trabalho de **Mapa** e **Marca d'água / Prévia**. Suporta rolagem horizontal pela roda do mouse (vertical ou horizontal), barra de rolagem horizontal arrastável, atualização assíncrona de textura GPU via `setItemTexture(id, tex, pixel_size)` com preservação de proporção, indicador GPS (`show_geo_dot`), badge superior-direito e `scrollToId(id)`.
-- **Estados:** Por item: `PlaceholderLoading`, `Loaded`, `Hovered`, `Selected`.
-- **Eventos:** `onSelectionChanged(uint64_t id)`, `onVisibleRangeChanged(size_t first, size_t last)`.
-- **Propriedades:** `setItems(std::vector<ThumbnailItem>)`, `setItemSize(w, h)`, `setSelectedId(id, emit_signal)`, `selectedId()`, `selectedIndex()`, `scrollToId(id)`, `setItemTexture(id, tex, size)`.
-- **Tokens:** `color.bg.surface_subtle`, `surface`, `surface_hover`, `surface_selected`, `color.border.subtle`, `strong`, `color.accent.primary`, `color.status.info`, `color.text.primary`, `secondary`, `muted`, `radius.xs`.
 
 ---
 

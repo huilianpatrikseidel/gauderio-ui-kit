@@ -7,7 +7,6 @@ int main() {
     std::cout << "[Spike 02] OS=" << os.os_name
               << " Dark=" << os.prefers_dark_mode
               << " HighContrast=" << os.prefers_high_contrast
-              << " ReducedMotion=" << os.prefers_reduced_motion
               << " Win11Snap=" << guik::Win32WindowChrome::supportsWin11SnapLayouts() << "\n";
 
     guik::ApplicationContext app({.initial_theme = guik::ThemePreset::DarkStudio, .headless = true});

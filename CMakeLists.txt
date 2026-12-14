@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(gauderio_ui_kit VERSION 2.0.0 LANGUAGES C CXX)
+project(gauderio_ui_kit VERSION 1.0.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -11,6 +11,7 @@ option(GUIK_BUILD_MUSIC_WIDGETS "Build guik_widgets_music (100% UI, zero DSP)" O
 option(GUIK_BUILD_SHOWCASE "Build interactive guik_showcase application" ON)
 option(GUIK_BUILD_TESTS "Build guik_tests (Catch2 + WCAG + Golden Images)" ON)
 option(GUIK_BUILD_SPIKES "Build Phase 0 architectural risk spikes & benchmarks" ON)
+option(GUIK_BUILD_INNO_TOOLS "Build Windows Inno Setup real-time Splash DLL and token generator" ${WIN32})
 option(GUIK_ENABLE_LTO "Enable Link Time Optimization in Release builds" OFF)
 
 # Place all EXEs and DLLs together in CMAKE_BINARY_DIR, and import/static libs in CMAKE_BINARY_DIR/lib
@@ -30,7 +31,48 @@ else()
 endif()
 
 include(FetchContent)
+include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/GuikWin32Version.cmake")
 set(FETCHCONTENT_QUIET OFF)
+
+# Reuse pre-fetched *-src dependency trees from workspace (.guik-deps), vendor/, or user cache
+# while keeping per-preset *-build directories isolated inside CMAKE_BINARY_DIR/_deps.
+set(GUIK_DEPS_DIR "" CACHE PATH "Optional directory containing pre-fetched *-src dependency trees")
+
+function(guik_reuse_cached_dep var_suffix dep_dir)
+    if(DEFINED FETCHCONTENT_SOURCE_DIR_${var_suffix} AND NOT "${FETCHCONTENT_SOURCE_DIR_${var_suffix}}" STREQUAL "")
+        return()
+    endif()
+    set(_guik_dep_candidates "")
+    if(DEFINED GUIK_DEPS_DIR AND NOT "${GUIK_DEPS_DIR}" STREQUAL "")
+        list(APPEND _guik_dep_candidates "${GUIK_DEPS_DIR}/${dep_dir}")
+    endif()
+    list(APPEND _guik_dep_candidates
+        "${CMAKE_CURRENT_SOURCE_DIR}/vendor/${dep_dir}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/../.guik-deps/${dep_dir}"
+    )
+    if(DEFINED FETCHCONTENT_BASE_DIR AND NOT "${FETCHCONTENT_BASE_DIR}" STREQUAL "")
+        list(APPEND _guik_dep_candidates "${FETCHCONTENT_BASE_DIR}/${dep_dir}")
+    endif()
+    if(DEFINED ENV{USERPROFILE} AND NOT "$ENV{USERPROFILE}" STREQUAL "")
+        list(APPEND _guik_dep_candidates "$ENV{USERPROFILE}/.local/guik-deps/${dep_dir}")
+    endif()
+    if(DEFINED ENV{HOME} AND NOT "$ENV{HOME}" STREQUAL "")
+        list(APPEND _guik_dep_candidates "$ENV{HOME}/.local/guik-deps/${dep_dir}")
+    endif()
+    foreach(_cand IN LISTS _guik_dep_candidates)
+        if(EXISTS "${_cand}/CMakeLists.txt")
+            set(FETCHCONTENT_SOURCE_DIR_${var_suffix} "${_cand}" CACHE PATH "" FORCE)
+            return()
+        endif()
+    endforeach()
+endfunction()
+
+guik_reuse_cached_dep(SDL3 sdl3-src)
+guik_reuse_cached_dep(YOGA yoga-src)
+guik_reuse_cached_dep(FREETYPE freetype-src)
+guik_reuse_cached_dep(HARFBUZZ harfbuzz-src)
+guik_reuse_cached_dep(NLOHMANN_JSON nlohmann_json-src)
+guik_reuse_cached_dep(CATCH2 catch2-src)
 
 # ---------------------------------------------------------------------------
 # Third-party dependencies (DLLs when GUIK_BUILD_SHARED=ON — ZERO audio/DSP!)
@@ -271,6 +313,10 @@ file(GLOB_RECURSE GUIK_CORE_SOURCES CONFIGURE_DEPENDS
 )
 add_library(guik_core ${GUIK_LIB_TYPE} ${GUIK_CORE_SOURCES} "${GUIK_EMBEDDED_CPP}" "${GUIK_EMBEDDED_HPP}")
 guik_configure_library(guik_core)
+guik_add_win32_version_resource(guik_core
+    PRODUCT_NAME "Gauderio UI Kit"
+    DESCRIPTION "Gauderio UI Kit - Core Runtime, Layout & Theme Engine"
+)
 target_include_directories(guik_core PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
     $<BUILD_INTERFACE:${GUIK_EMBEDDED_DIR}>
@@ -310,6 +356,10 @@ else()
 endif()
 add_library(guik_render_sdf ${GUIK_LIB_TYPE} ${GUIK_RENDER_SOURCES})
 guik_configure_library(guik_render_sdf)
+guik_add_win32_version_resource(guik_render_sdf
+    PRODUCT_NAME "Gauderio UI Kit"
+    DESCRIPTION "Gauderio UI Kit - GPU SDF Renderer"
+)
 target_link_libraries(guik_render_sdf
     PUBLIC
         guik_core
@@ -336,16 +386,25 @@ if(APPLE)
 endif()
 add_library(guik_platform_extras ${GUIK_LIB_TYPE} ${GUIK_PLATFORM_SOURCES})
 guik_configure_library(guik_platform_extras)
+guik_add_win32_version_resource(guik_platform_extras
+    PRODUCT_NAME "Gauderio UI Kit"
+    DESCRIPTION "Gauderio UI Kit - Native Platform & Auto-Updater"
+)
 target_link_libraries(guik_platform_extras PUBLIC guik_core)
 if(WIN32)
-    target_link_libraries(guik_platform_extras PUBLIC user32 gdi32 dwmapi comctl32 ole32 uxtheme shell32)
+    target_link_libraries(guik_platform_extras PUBLIC user32 gdi32 dwmapi comctl32 ole32 uxtheme shell32 winhttp)
 elseif(APPLE)
-    target_link_libraries(guik_platform_extras PUBLIC "-framework Cocoa" "-framework QuartzCore")
+    target_link_libraries(guik_platform_extras PUBLIC "-framework Cocoa" "-framework QuartzCore" "-framework Foundation")
 elseif(UNIX)
     find_package(X11 QUIET)
     if(X11_FOUND)
         target_compile_definitions(guik_platform_extras PRIVATE GUIK_HAS_X11=1)
         target_link_libraries(guik_platform_extras PRIVATE X11::X11)
+    endif()
+    find_package(CURL QUIET)
+    if(CURL_FOUND)
+        target_compile_definitions(guik_platform_extras PRIVATE GUIK_HAVE_CURL=1)
+        target_link_libraries(guik_platform_extras PRIVATE CURL::libcurl)
     endif()
 endif()
 add_library(guik::platform_extras ALIAS guik_platform_extras)
@@ -360,6 +419,10 @@ file(GLOB_RECURSE GUIK_WIDGETS_STD_SOURCES CONFIGURE_DEPENDS
 )
 add_library(guik_widgets_std ${GUIK_LIB_TYPE} ${GUIK_WIDGETS_STD_SOURCES})
 guik_configure_library(guik_widgets_std)
+guik_add_win32_version_resource(guik_widgets_std
+    PRODUCT_NAME "Gauderio UI Kit"
+    DESCRIPTION "Gauderio UI Kit - Standard Desktop Widgets"
+)
 target_link_libraries(guik_widgets_std
     PUBLIC
         guik_core
@@ -377,6 +440,10 @@ if(GUIK_BUILD_MUSIC_WIDGETS)
     )
     add_library(guik_widgets_music ${GUIK_LIB_TYPE} ${GUIK_WIDGETS_MUSIC_SOURCES})
     guik_configure_library(guik_widgets_music)
+    guik_add_win32_version_resource(guik_widgets_music
+        PRODUCT_NAME "Gauderio UI Kit"
+        DESCRIPTION "Gauderio UI Kit - Music & Audio UI Widgets"
+    )
     target_link_libraries(guik_widgets_music
         PUBLIC
             guik_widgets_std
@@ -448,6 +515,46 @@ if(GUIK_BUILD_TESTS AND GUIK_BUILD_MUSIC_WIDGETS)
         guik_platform_extras
         Catch2::Catch2WithMain
     )
+    if(WIN32)
+        target_link_libraries(guik_tests PRIVATE ws2_32 gdi32 user32)
+        if(GUIK_BUILD_INNO_TOOLS)
+            add_dependencies(guik_tests guik_inno_splash)
+        endif()
+    endif()
     add_test(NAME guik_all_tests COMMAND guik_tests)
     add_test(NAME guik_wcag_contrast COMMAND guik_tests "[wcag]")
+endif()
+
+# ---------------------------------------------------------------------------
+# Target 10: Windows Inno Setup 7 (x64) Real-Time Splash DLL & Token Exporter
+# Zero external runtime DLL deps (pure Win32/GDI + Splash CPU shader math).
+# ---------------------------------------------------------------------------
+if(WIN32 AND GUIK_BUILD_INNO_TOOLS)
+    add_library(guik_inno_splash SHARED tools/inno_splash_dll.cpp)
+    set_target_properties(guik_inno_splash PROPERTIES
+        PREFIX ""
+        OUTPUT_NAME "guik_inno_splash"
+        CXX_STANDARD 20
+        CXX_EXTENSIONS OFF
+    )
+    guik_add_win32_version_resource(guik_inno_splash
+        PRODUCT_NAME "Gauderio UI Kit"
+        DESCRIPTION "Gauderio UI Kit - Inno Setup Live Splash Compositor"
+    )
+    target_include_directories(guik_inno_splash PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+    target_compile_definitions(guik_inno_splash PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+    target_link_libraries(guik_inno_splash PRIVATE user32 gdi32 kernel32)
+    if(MSVC)
+        target_compile_options(guik_inno_splash PRIVATE /O2 /MT /GR- /EHs-c- /W4 /utf-8)
+    else()
+        target_compile_options(guik_inno_splash PRIVATE -O3 -fno-exceptions -fno-rtti -Wall -Wextra -Wpedantic)
+        target_link_options(guik_inno_splash PRIVATE -static -Wl,--kill-at -Wl,--gc-sections -s)
+    endif()
+
+    add_executable(guik_inno_tokens tools/inno_tokens_gen.cpp)
+    target_link_libraries(guik_inno_tokens PRIVATE guik_core)
+    guik_add_win32_version_resource(guik_inno_tokens
+        PRODUCT_NAME "Gauderio UI Kit"
+        DESCRIPTION "Gauderio UI Kit - Inno Setup Theme Token Generator"
+    )
 endif()

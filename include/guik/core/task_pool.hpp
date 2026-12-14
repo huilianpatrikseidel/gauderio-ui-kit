@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <memory>
 #include <mutex>
 #include <queue>
 #include <string>
@@ -129,6 +130,9 @@ public:
         std::function<void()> on_complete_main_thread = {});
 
     [[nodiscard]] std::vector<TaskSnapshot> activeTasks() const;
+    [[nodiscard]] bool hasActiveTasks() const noexcept {
+        return active_count_->load(std::memory_order_acquire) > 0;
+    }
     [[nodiscard]] float aggregateProgress() const;
 
     void shutdown();
@@ -161,6 +165,7 @@ private:
     std::priority_queue<QueuedTask> pending_;
     std::vector<TaskSnapshot> snapshots_;
     std::vector<std::thread> workers_;
+    std::shared_ptr<std::atomic<size_t>> active_count_{std::make_shared<std::atomic<size_t>>(0)};
     uint64_t next_id_{0};
     bool stopping_{false};
 };

@@ -573,10 +573,6 @@ OsPlatformInfo queryOsPlatformInfo() {
     if (SystemParametersInfoW(SPI_GETHIGHCONTRAST, sizeof(hc), &hc, 0)) {
         info.prefers_high_contrast = (hc.dwFlags & HCF_HIGHCONTRASTON) != 0;
     }
-    BOOL anim = TRUE;
-    if (SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &anim, 0)) {
-        info.prefers_reduced_motion = (anim == FALSE);
-    }
 #elif defined(__APPLE__)
     info.os_name = "macOS";
 #else

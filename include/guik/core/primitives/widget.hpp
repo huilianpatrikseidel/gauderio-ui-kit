@@ -368,9 +368,6 @@ public:
     void setZLayer(int32_t z) noexcept { z_layer_ = z; }
     [[nodiscard]] int32_t zLayer() const noexcept { return z_layer_; }
 
-    void setBlurPolicy(BlurSnapshotPolicy p) noexcept { blur_policy_ = p; }
-    [[nodiscard]] BlurSnapshotPolicy blurPolicy() const noexcept { return blur_policy_; }
-
     void setAnchor(WeakRef<Widget> anchor) { anchor_ = std::move(anchor); }
     [[nodiscard]] WeakRef<Widget> anchor() const noexcept { return anchor_; }
 
@@ -385,7 +382,6 @@ protected:
     bool close_on_backdrop_{true};
     bool close_on_escape_{true};
     int32_t z_layer_{400};
-    BlurSnapshotPolicy blur_policy_{BlurSnapshotPolicy::CaptureOnOpen};
     WeakRef<Widget> anchor_;
 };
 
@@ -422,7 +418,7 @@ protected:
 };
 
 // ============================================================================
-// P6: InteractivePlotCanvas (Base for CurveEditor, ADSR, EQ, Waveform, KeyZone)
+// P6: InteractivePlotCanvas (Base for CurveEditor, ADSR, EQ, Waveform, KeyZone, NodeGraph)
 // ============================================================================
 class InteractivePlotCanvas : public Control {
 public:
@@ -437,6 +433,14 @@ public:
     [[nodiscard]] Vec2F dataToScreen(Vec2D data) const noexcept;
     [[nodiscard]] Vec2D screenToData(Vec2F screen) const noexcept;
 
+    void setPan(Vec2F pan) noexcept { pan_ = pan; markVisualDirty(); }
+    [[nodiscard]] Vec2F pan() const noexcept { return pan_; }
+    void setZoom(float zoom, float min_z = 0.1f, float max_z = 32.0f) noexcept;
+    [[nodiscard]] float zoom() const noexcept { return zoom_; }
+    [[nodiscard]] Vec2F worldToScreen(Vec2F w) const noexcept;
+    [[nodiscard]] Vec2F screenToWorld(Vec2F s) const noexcept;
+    void zoomAtScreenPoint(Vec2F screen_pos, float factor, float min_z, float max_z) noexcept;
+
     void setShowGrid(bool show) noexcept { show_grid_ = show; markVisualDirty(); }
     void setGridDivisions(int divs) noexcept { grid_divisions_ = std::max(1, divs); markVisualDirty(); }
 
@@ -445,8 +449,16 @@ public:
     void onRender(DrawList& dl, const ThemeTokens& theme) override;
 
 protected:
+    void drawWorldGrid(DrawList& dl, Color line_col, float world_step) const;
+    [[nodiscard]] static int32_t hitHandlePoint(const Vec2F* pts, size_t count, Vec2F pos, float radius_sq) noexcept;
+    static void drawHandlePoint(DrawList& dl, Vec2F center, Color fill, bool highlighted,
+                                float base_r = 5.0f, float hi_r = 6.2f, float halo_r = 11.0f,
+                                float stroke_w = 1.5f);
+
     Vec2D view_min_{0.0, 0.0};
     Vec2D view_max_{1.0, 1.0};
+    Vec2F pan_{0.0f, 0.0f};
+    float zoom_{1.0f};
     bool show_grid_{true};
     int grid_divisions_{4};
 };

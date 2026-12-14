@@ -38,8 +38,9 @@ double nowSeconds() noexcept {
 
 } // namespace
 
-NodeGraphCanvas::NodeGraphCanvas(ApplicationContext* ctx) : Control(ctx) {
+NodeGraphCanvas::NodeGraphCanvas(ApplicationContext* ctx) : InteractivePlotCanvas(ctx) {
     clip_children_ = true;
+    pan_ = {40.0f, 40.0f};
 }
 
 void NodeGraphCanvas::setNodes(std::vector<GraphNodeDesc> nodes) {
@@ -111,15 +112,6 @@ void NodeGraphCanvas::fitToContent() {
     pan_.x = vw * 0.5f - cx * zoom_;
     pan_.y = vh * 0.5f - cy * zoom_;
     markVisualDirty();
-}
-
-Vec2F NodeGraphCanvas::worldToScreen(Vec2F w) const noexcept {
-    return {bounds_.x + pan_.x + w.x * zoom_, bounds_.y + pan_.y + w.y * zoom_};
-}
-
-Vec2F NodeGraphCanvas::screenToWorld(Vec2F s) const noexcept {
-    const float inv = (zoom_ > 1e-4f) ? (1.0f / zoom_) : 1.0f;
-    return {(s.x - bounds_.x - pan_.x) * inv, (s.y - bounds_.y - pan_.y) * inv};
 }
 
 RectF NodeGraphCanvas::nodeScreenRect(const GraphNodeDesc& n) const noexcept {
@@ -207,12 +199,8 @@ Color NodeGraphCanvas::portColor(GraphPortKind kind, const ThemeTokens& theme) n
 
 void NodeGraphCanvas::onWheelEvent(WheelEvent& ev) {
     if (!bounds_.contains(ev.pos)) return;
-    const Vec2F before = screenToWorld(ev.pos);
     const float factor = (ev.scroll_delta.y > 0.0f) ? 1.12f : 0.89f;
-    zoom_ = std::clamp(zoom_ * factor, 0.35f, 2.5f);
-    pan_.x = (ev.pos.x - bounds_.x) - before.x * zoom_;
-    pan_.y = (ev.pos.y - bounds_.y) - before.y * zoom_;
-    markVisualDirty();
+    zoomAtScreenPoint(ev.pos, factor, 0.35f, 2.5f);
     ev.consume();
 }
 
@@ -443,16 +431,8 @@ void NodeGraphCanvas::onPointerEvent(PointerEvent& ev) {
 void NodeGraphCanvas::onRender(DrawList& dl, const ThemeTokens& theme) {
     dl.drawRoundedRect(bounds_, theme.radius.sm, theme.color.bg.canvas, theme.color.border.subtle, 1.0f);
     dl.pushClip(bounds_);
-
-    // Infinite pan/zoom studio dot/line grid
-    const float step = std::max(12.0f, 32.0f * zoom_);
-    const float ox = std::fmod(pan_.x, step);
-    const float oy = std::fmod(pan_.y, step);
-    for (float x = bounds_.x + ox; x < bounds_.right(); x += step) {
-        if (x >= bounds_.x) dl.drawLine({x, bounds_.y}, {x, bounds_.bottom()}, 1.0f, theme.color.music.grid_beat);
-    }
-    for (float y = bounds_.y + oy; y < bounds_.bottom(); y += step) {
-        if (y >= bounds_.y) dl.drawLine({bounds_.x, y}, {bounds_.right(), y}, 1.0f, theme.color.music.grid_beat);
+    if (show_grid_) {
+        drawWorldGrid(dl, theme.color.music.grid_beat, 32.0f);
     }
 
     // 1. Connections (typed Bezier patch cables)

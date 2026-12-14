@@ -23,5 +23,8 @@
 .DS_Store
 Thumbs.db
 
+# Vendored dependencies (optional local cache)
+/vendor/
+
 # Test golden diffs
 /tests/golden_output/

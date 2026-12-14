@@ -43,11 +43,6 @@ enum class DialogResult : uint8_t {
     Custom
 };
 
-enum class SplashBlurMode : uint8_t {
-    None = 0,
-    OsDesktopBackdrop
-};
-
 enum class LoopPowerState : uint8_t {
     Sleeping = 0,    // < 0.1% CPU, 0 frames/s, blocks in SDL_WaitEvent
     ArmedSilent = 1, // 20 Hz lightweight atomic poll, 0 frames/s while silent
@@ -173,6 +168,7 @@ public:
     [[nodiscard]] const std::vector<TrailingAction>& trailingActions() const noexcept { return trailing_actions_; }
     [[nodiscard]] WorkspaceSwitcher* workspaceSwitcher() const noexcept { return switcher_; }
     [[nodiscard]] WindowControls* windowControls() const noexcept { return controls_; }
+    [[nodiscard]] bool isCompactDialog() const noexcept { return compact_; }
 
     /// Returns true if point lies in the draggable caption region (not over brand, menus, tabs, actions, or buttons).
     [[nodiscard]] bool isPointInDragRegion(Vec2F point) const noexcept;
@@ -340,15 +336,14 @@ private:
 };
 
 // ============================================================================
-// W6: SplashWindow (100% SDF Rounded + Transparent + Blur + Procedural GPU Shader!)
+// W6: SplashWindow (100% SDF Rounded + Transparent + Procedural GPU Shader!)
 // ============================================================================
 struct SplashWindowDesc {
     std::string app_name{"decent sampler editor"};
-    std::string subtitle{"instrument authoring studio"};
-    std::string version_text{"v2.0.0"};
+    std::string subtitle{};
+    std::string version_text{"v1.0.0"};
     std::string engine_tag{"gauderio ui kit • C++20"};
     bool transparent_bg{true};
-    SplashBlurMode blur_mode{SplashBlurMode::OsDesktopBackdrop};
     SplashBackdropPattern backdrop_pattern{SplashBackdropPattern::AutoByAccentHue};
     float backdrop_motion_speed{1.0f};
     Vec2I size{548, 304};
@@ -376,9 +371,9 @@ public:
     void requestClose() override;
     void forceClose() override;
 
-    void tickAnimation(float dt_sec, bool reduced_motion);
-    [[nodiscard]] bool isAnimatingBackdrop(bool reduced_motion) const noexcept {
-        return open_ && !reduced_motion && splash_desc_.backdrop_pattern != SplashBackdropPattern::None;
+    void tickAnimation(float dt_sec);
+    [[nodiscard]] bool isAnimatingBackdrop() const noexcept {
+        return open_ && splash_desc_.backdrop_pattern != SplashBackdropPattern::None;
     }
     FrameStats renderFrame(IRenderer& renderer, const ThemeTokens& theme,
                            bool debug_yoga_overlay = false) override;

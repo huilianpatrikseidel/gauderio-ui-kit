@@ -12,7 +12,7 @@ Catálogo completo de botões, chaves de estado, entradas de texto, seletores, c
 > - **`SegmentedButton` & `WorkspaceSwitcher`:** indicador ativo deslizante com mola `spring_snappy`.
 > - **`DropdownList`:** abertura (`150 ms`, `EaseOutCubic`) e fechamento (`135 ms`, `EaseInOutCubic`) com morph dos cantos inferiores, recorte progressivo, renderização na **camada overlay diferida do `DrawList` (`beginOverlay`/`endOverlay`/`flushOverlays`)** para nunca ser ocultado por widgets irmãos (inclusive dentro de `Dialog` ou `ScrollView`), hit-test prioritário de popups ativos no `EventRouter`, e fechamento animado automático ao perder foco.
 > - **`ThemeManager`:** fade global suave em OKLab (`250 ms`) interpolando todos os tokens de cor (incluindo bordas, texto desabilitado, scrim, acento e sombras) preservando automaticamente `custom_accent_` entre presets *Dark* / *Light*.
-> - Todas as animações respeitam `motion.reduced_motion` e encerram com retorno imediato do loop híbrido a **`Sleeping` (`0%` CPU)**.
+> - Todas as animações encerram com retorno imediato do loop híbrido a **`Sleeping` (`0%` CPU)**.
 
 ---
 

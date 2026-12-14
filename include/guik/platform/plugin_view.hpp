@@ -53,7 +53,6 @@ private:
 struct OsPlatformInfo {
     std::string os_name;
     bool prefers_dark_mode{true};
-    bool prefers_reduced_motion{false};
     bool prefers_high_contrast{false};
 };
 

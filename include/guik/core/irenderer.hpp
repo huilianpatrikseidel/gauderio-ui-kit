@@ -23,11 +23,6 @@ enum class LayerCachePolicy : uint8_t {
     Static
 };
 
-enum class BlurSnapshotPolicy : uint8_t {
-    Live = 0,
-    CaptureOnOpen // Zero per-frame Kawase cost for modals over 60 FPS animated meters!
-};
-
 enum class FontFamilyKind : uint8_t {
     UiSans = 0, // Jost
     DisplayMono // Space Mono
@@ -58,7 +53,6 @@ enum class DrawCmdKind : uint8_t {
     Image,
     ColorPickerPlane,
     SplashBackdrop,
-    BackdropBlur,
     PushClip,
     PopClip
 };
@@ -300,18 +294,6 @@ public:
         cmd.param_a = time_sec;
         cmd.param_b = static_cast<float>(static_cast<uint8_t>(pattern));
         cmd.is_light_theme = is_light_theme;
-        push(std::move(cmd));
-    }
-
-    void drawBackdropBlur(RectF rect, CornerRadii radii, float blur_dp, Color glass_tint,
-                          BlurSnapshotPolicy policy = BlurSnapshotPolicy::CaptureOnOpen) {
-        DrawCommand cmd{};
-        cmd.kind = DrawCmdKind::BackdropBlur;
-        cmd.rect = rect;
-        cmd.radii = radii;
-        cmd.param_a = blur_dp;
-        cmd.param_b = static_cast<float>(static_cast<uint8_t>(policy));
-        cmd.fill_color = glass_tint;
         push(std::move(cmd));
     }
 

@@ -493,6 +493,56 @@ Vec2D InteractivePlotCanvas::screenToData(Vec2F s) const noexcept {
     };
 }
 
+void InteractivePlotCanvas::setZoom(float zoom, float min_z, float max_z) noexcept {
+    zoom_ = std::clamp(zoom, min_z, max_z);
+    markVisualDirty();
+}
+
+Vec2F InteractivePlotCanvas::worldToScreen(Vec2F w) const noexcept {
+    return {bounds_.x + pan_.x + w.x * zoom_, bounds_.y + pan_.y + w.y * zoom_};
+}
+
+Vec2F InteractivePlotCanvas::screenToWorld(Vec2F s) const noexcept {
+    const float inv = (zoom_ > 1e-4f) ? (1.0f / zoom_) : 1.0f;
+    return {(s.x - bounds_.x - pan_.x) * inv, (s.y - bounds_.y - pan_.y) * inv};
+}
+
+void InteractivePlotCanvas::zoomAtScreenPoint(Vec2F screen_pos, float factor, float min_z, float max_z) noexcept {
+    const Vec2F before = screenToWorld(screen_pos);
+    zoom_ = std::clamp(zoom_ * factor, min_z, max_z);
+    pan_.x = (screen_pos.x - bounds_.x) - before.x * zoom_;
+    pan_.y = (screen_pos.y - bounds_.y) - before.y * zoom_;
+    markVisualDirty();
+}
+
+void InteractivePlotCanvas::drawWorldGrid(DrawList& dl, Color line_col, float world_step) const {
+    const float step = std::max(12.0f, world_step * zoom_);
+    const float ox = std::fmod(pan_.x, step);
+    const float oy = std::fmod(pan_.y, step);
+    for (float x = bounds_.x + ox; x < bounds_.right(); x += step) {
+        if (x >= bounds_.x) dl.drawLine({x, bounds_.y}, {x, bounds_.bottom()}, 1.0f, line_col);
+    }
+    for (float y = bounds_.y + oy; y < bounds_.bottom(); y += step) {
+        if (y >= bounds_.y) dl.drawLine({bounds_.x, y}, {bounds_.right(), y}, 1.0f, line_col);
+    }
+}
+
+int32_t InteractivePlotCanvas::hitHandlePoint(const Vec2F* pts, size_t count, Vec2F pos, float radius_sq) noexcept {
+    if (!pts) return -1;
+    for (size_t i = 0; i < count; ++i) {
+        const float dx = pos.x - pts[i].x;
+        const float dy = pos.y - pts[i].y;
+        if (dx * dx + dy * dy <= radius_sq) return static_cast<int32_t>(i);
+    }
+    return -1;
+}
+
+void InteractivePlotCanvas::drawHandlePoint(DrawList& dl, Vec2F center, Color fill, bool highlighted,
+                                            float base_r, float hi_r, float halo_r, float stroke_w) {
+    if (highlighted) dl.drawCircle(center, halo_r, fill.withAlpha(0.24f));
+    dl.drawCircle(center, highlighted ? hi_r : base_r, fill, Color::white(), stroke_w);
+}
+
 void InteractivePlotCanvas::onRender(DrawList& dl, const ThemeTokens& theme) {
     dl.drawRoundedRect(bounds_, theme.radius.sm, theme.color.bg.input, theme.color.border.subtle, 1.0f);
     if (!show_grid_) return;
@@ -516,6 +566,13 @@ void ScrollView::applyStyleToYoga() {
     Widget::applyStyleToYoga();
     if (yg_node_) {
         YGNodeStyleSetOverflow(yg_node_, YGOverflowScroll);
+        // Prevent scrolled child content from forcing flex ancestors or fixed chrome bars to shrink.
+        if (scroll_y_enabled_ && style_.min_height < 0.0f) {
+            YGNodeStyleSetMinHeight(yg_node_, 0.0f);
+        }
+        if (scroll_x_enabled_ && style_.min_width < 0.0f) {
+            YGNodeStyleSetMinWidth(yg_node_, 0.0f);
+        }
     }
     for (auto& c : children_) {
         if (c && c->visible() && c->style().flex_shrink != 0.0f && c->style().flex_grow == 0.0f && c->yogaNode()) {
@@ -690,13 +747,13 @@ void ScrollView::onRender(DrawList& /*dl*/, const ThemeTokens& /*theme*/) {}
 void ScrollView::onRenderOverlay(DrawList& dl, const ThemeTokens& theme) {
     const RectF thumb = verticalScrollbarThumbRect();
     if (!thumb.empty()) {
-        dl.drawRoundedRect(thumb, thumb.w * 0.5f,
+        dl.drawRoundedRect(thumb, std::min(thumb.w * 0.5f, theme.radius.md),
                            dragging_vbar_ ? theme.color.accent.primary
                                           : theme.color.border.def.withAlpha(0.60f));
     }
     const RectF hthumb = horizontalScrollbarThumbRect();
     if (!hthumb.empty()) {
-        dl.drawRoundedRect(hthumb, hthumb.h * 0.5f,
+        dl.drawRoundedRect(hthumb, std::min(hthumb.h * 0.5f, theme.radius.md),
                            dragging_hbar_ ? theme.color.accent.primary
                                           : theme.color.border.def.withAlpha(0.60f));
     }

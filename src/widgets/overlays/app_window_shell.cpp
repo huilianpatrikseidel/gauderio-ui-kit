@@ -118,6 +118,9 @@ AppWindowShell::AppWindowShell(ApplicationContext& app, Window* window, bool hea
 
 AppWindowShell::~AppWindowShell() {
     connections_.clear();
+    if (update_mgr_) {
+        update_mgr_->cancelActiveTask();
+    }
     if (chrome_attached_ && win_ && root_weak_.get()) {
         Win32WindowChrome::detach(win_);
         chrome_attached_ = false;
@@ -139,6 +142,42 @@ void AppWindowShell::setAboutInfo(AboutDialogDesc desc) {
     if (win_ && win_->titleBar()) {
         win_->titleBar()->setBrandClickable(true);
     }
+}
+
+void AppWindowShell::setUpdateConfig(UpdateConfig cfg, UpdateDialogLabels labels) {
+    if (!update_mgr_) {
+        update_mgr_ = std::make_shared<UpdateManager>(app_);
+        auto id = update_mgr_->onUpdateAvailable.connect([this](const UpdateManifest&) {
+            if (update_dlg_ && last_check_silent_ && !update_dlg_->isOpen()) {
+                closeMenu();
+                update_dlg_->open();
+                if (win_) win_->requestRepaint();
+            }
+        });
+        std::weak_ptr<UpdateManager> mgr_weak = update_mgr_;
+        connections_.emplace_back([mgr_weak, id]() {
+            if (auto m = mgr_weak.lock()) m->onUpdateAvailable.disconnect(id);
+        });
+    }
+    update_mgr_->setConfig(std::move(cfg));
+
+    if (!update_dlg_ && win_ && win_->rootWidget()) {
+        update_dlg_ = win_->rootWidget()->emplaceChild<UpdateDialog>(update_mgr_, &app_);
+    }
+    if (update_dlg_) {
+        update_dlg_->setLabels(std::move(labels));
+    }
+}
+
+void AppWindowShell::checkForUpdates(bool silent) {
+    if (!update_mgr_) return;
+    last_check_silent_ = silent;
+    if (!silent && update_dlg_) {
+        closeMenu();
+        update_dlg_->open();
+        if (win_) win_->requestRepaint();
+    }
+    update_mgr_->checkForUpdates(silent);
 }
 
 void AppWindowShell::setSettingsAction(std::string tooltip, std::function<void()> on_click) {
@@ -228,9 +267,6 @@ SplashWindow* AsyncBootHandle::splash() const noexcept {
 AsyncBootHandle AppWindowShell::bootAsync(ApplicationContext& app, AsyncBootDesc desc) {
     desc.splash.headless_offscreen = desc.splash.headless_offscreen || app.config().headless;
     SplashWindow* splash = app.windows().createSplash(desc.splash);
-    if (!desc.splash.headless_offscreen && desc.enable_backdrop_blur) {
-        Win32WindowChrome::enableBackdropBlur(splash, app.tokens().is_dark);
-    }
 
     auto state = std::make_shared<AsyncBootHandle::State>();
     state->splash = splash;

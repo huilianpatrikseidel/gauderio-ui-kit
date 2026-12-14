@@ -104,7 +104,7 @@ Uma interface renderizada em GPU/SDF é invisível para leitores de tela por pad
 - **Propriedades Expostas:** `accessible_label`, `accessible_description`, `value_text` (ex.: `"-6.2 dB"` ou `"440 Hz"`), `numeric_min/max/value`, `expanded`, `selected`, `checked`, `disabled`, `bounds_logical`.
 - **Live Regions:** `Snackbar` e mensagens de validação (`Error`) anunciam mudanças como `Polite` ou `Assertive` para leitores de tela.
 - **Ações de Acessibilidade:** suporta invocar `Click`, `Focus`, `SetValue`, `Increment`/`Decrement` e `ScrollIntoView` originados de ferramentas assistivas.
-- **Integração com Preferências do SO:** detecta automaticamente **Alto Contraste** (ativa preset `HighContrastDark`/`Light`), **Movimento Reduzido** (`motion.reduced_motion`) e **Escala de Fonte do SO**.
+- **Integração com Preferências do SO:** detecta automaticamente **Alto Contraste** (ativa preset `HighContrastDark`/`Light`), tema escuro/claro do sistema e escala do monitor.
 
 ---
 
@@ -133,6 +133,6 @@ Uma interface renderizada em GPU/SDF é invisível para leitores de tela por pad
 ### 6.3 Separação Estrita de Licenças
 | Camada | Licenças Permitidas | Observações |
 | :--- | :--- | :--- |
-| **Framework `guik_*`** | `MIT`, `zlib`, `BSD`, `FTL`, `ISC`, `Apache-2.0` | 100% livre de copyleft (permite uso em apps abertos ou comerciais fechados sem restrição). |
+| **Framework `guik_*`** | `GNU LGPL v3` (`Huilian Patrik Seidel`) com dependências permissivas (`MIT`, `zlib`, `FTL`, `Old MIT`) | Licenciado sob **GNU Lesser General Public License v3 (LGPL v3)**, mantendo interfaces desacopladas por camada. |
 | **Fontes Embarcadas** (`Jost`, `Space Mono`) | `SIL OFL 1.1` | Exige inclusão do arquivo `LICENSE-FONTS.txt` na distribuição dos aplicativos (aviso legal padrão OFL). |
 | **Decoders de Aplicação** (*Exif GUI Editor*: Exiv2 `GPL`, LibRaw `LGPL/CDDL`, LittleCMS `MIT`; *Decent Sampler*: codecs de áudio) | Definidas **no repositório de cada aplicativo**, fora do `guik` | O `guik` fornece apenas interfaces agnósticas (`IImageDecoder`, `IColorProfileTransform`, `IAudioFileDecoder`) para que a licença de terceiros de um app nunca contamine o kit. |

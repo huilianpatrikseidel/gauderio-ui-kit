@@ -52,9 +52,9 @@ flowchart BT
 
 | Camada / Target | Bibliotecas Base | Licenças | Papel Exato |
 | :--- | :--- | :--- | :--- |
-| **`guik_realtime_sync`** | STL C++20 apenas | `MIT` | Primitivas genéricas *lock-free* para alimentação de dados em tempo real (UI ↔ thread produtora externa, zero DSP — ver [12-threading-audio-bridge-and-platform.md](12-threading-audio-bridge-and-platform.md)). |
-| **`guik_core`** | **SDL3**, **Yoga**, **AccessKit**, **libgrapheme**, **SheenBidi**, **libunibreak** | `zlib`, `MIT`, `Apache-2.0`, `ISC` | Janela/eventos/IME/diálogos nativos, Flexbox, acessibilidade nativa, segmentação Unicode/BiDi/wrap, `ThemeManager`, `AnimationEngine`, `UndoStack`, `ShortcutManager`, `TaskPool`. |
-| **`guik_render_sdf`** | **`sokol_gfx`** *(validado na Fase 0)*, **ThorVG**, **FreeType**, **HarfBuzz** | `zlib`, `MIT`, `FTL` | Pipeline GPU SDF, Dual Kawase Blur, cache SVG/Lottie (ThorVG), shaping e atlas tipográfico, e backend `OffscreenSdfRenderer`. |
+| **`guik_realtime_sync`** | STL C++20 apenas | `GNU LGPL v3` | Primitivas genéricas *lock-free* para alimentação de dados em tempo real (UI ↔ thread produtora externa, zero DSP — ver [12-threading-audio-bridge-and-platform.md](12-threading-audio-bridge-and-platform.md)). |
+| **`guik_core`** | **SDL3**, **Yoga** | `GNU LGPL v3` (`zlib`, `MIT` deps) | Janela/eventos/IME/diálogos nativos, layout Flexbox, `ThemeManager`, `AnimationEngine`, `UndoStack`, `ShortcutManager`, `TaskPool`. |
+| **`guik_render_sdf`** | **Direct3D 11 / OpenGL 3.3 / Metal**, **FreeType**, **HarfBuzz** | `GNU LGPL v3` (`FTL`, `Old MIT` deps) | Pipeline GPU SDF, cache SVG/ícones, shaping e atlas tipográfico, e backend `OffscreenSdfRenderer`. |
 
 > [!IMPORTANT]
 > **Risco de Multi-Janela com `sokol_gfx` (Spike Obrigatório da Fase 0):**
@@ -145,8 +145,9 @@ public:
     // Deriva automaticamente primary, on_primary, hover, active, subtle, focus e selected via OKLCH:
     void setAccentColor(Color seed_srgb, bool animate = true);
 
-    // Variáveis universais de raio: altera TODOS os componentes de uma única vez
-    void setCornerRadius(float base_dp, float scale = 1.0f);
+    // Scale & card border style (Corner Radius e animações permanecem internos ao GUIK!)
+    void setUiScale(float user_scale);
+    void setCardBorderStyle(CardBorderStyle style);
 
     // Sincronização opcional com preferências do SO (Dark/Light, HighContrast, Accent Color)
     void setFollowSystemTheme(bool enabled);
@@ -180,7 +181,7 @@ public:
 
 - Baseado em `std::chrono::steady_clock` (independente de taxa de quadros).
 - **Tweens com Easing** (`CubicBezier`) e **Molas (`SpringAnim`)**: os presets padrão `spring_snappy` e `spring_gentle` são **estritamente criticamente amortecidos ($\zeta = 1.0$, zero overshoot)**, evitando frestas na borda da janela em `SideSheet`/`BottomSheet`; o overshoot elástico existe apenas no preset opt-in `spring_expressive` ($\zeta \approx 0.72$).
-- Respeita `motion.reduced_motion` (sincronizado com o SO) e aplica teto de **30 FPS** em animações decorativas contínuas.
+- Aplica teto de **30 FPS** em animações decorativas contínuas e retorna ao estado `Sleeping` (`0%` CPU) ao finalizar. (`Reduced Motion` foi removido do framework; animações curtas padrão sempre ficam ativas.)
 
 ---
 

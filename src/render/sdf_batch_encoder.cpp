@@ -185,11 +185,6 @@ void encodeSdfDrawList(const DrawList& draw_list, int32_t surface_w, int32_t sur
                          7.0f, 0.0f, cmd.param_a, pat_id, 0);
                 break;
             }
-            case DrawCmdKind::BackdropBlur:
-                ++out_stats.sdf_primitives;
-                pushQuad(rect, {0, 0, 1, 1}, rect, radii, cmd.fill_color, Color::transparent(),
-                         Color::transparent(), 0.0f, 0, 0, 0, 0);
-                break;
             case DrawCmdKind::Text: {
                 if (!fonts.isReady() || cmd.text_or_asset.empty()) break;
                 const float px_size = cmd.font_size * sc;
