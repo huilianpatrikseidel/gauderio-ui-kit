@@ -164,6 +164,17 @@ if(GUIK_BUILD_SHARED)
         CXX_EXTENSIONS OFF
     )
     target_include_directories(guik_yoga PUBLIC ${GUIK_YOGA_INCS})
+    guik_add_win32_version_resource(guik_yoga
+        PRODUCT_NAME "Yoga Layout"
+        DESCRIPTION "Flexbox Layout Engine"
+        COMPANY "Meta Platforms, Inc."
+        COPYRIGHT "Copyright (c) Meta Platforms, Inc. and affiliates."
+        COMMENTS "Licensed under MIT"
+        VERSION_MAJOR 3
+        VERSION_MINOR 2
+        VERSION_PATCH 1
+        VERSION_BUILD 0
+    )
     if(WIN32)
         target_compile_definitions(guik_yoga PRIVATE _WINDLL)
         if(MINGW)
@@ -172,6 +183,17 @@ if(GUIK_BUILD_SHARED)
     endif()
     set(GUIK_YOGA_TARGET guik_yoga)
     set(GUIK_SDL_TARGET SDL3::SDL3-shared)
+    guik_add_win32_version_resource(harfbuzz
+        PRODUCT_NAME "HarfBuzz"
+        DESCRIPTION "Text Shaping Engine"
+        COMPANY "HarfBuzz Project"
+        COPYRIGHT "Copyright (C) 2004-2026 HarfBuzz Contributors"
+        COMMENTS "Licensed under Old MIT"
+        VERSION_MAJOR 15
+        VERSION_MINOR 2
+        VERSION_PATCH 0
+        VERSION_BUILD 0
+    )
     if(MINGW)
         target_link_options(freetype PRIVATE $<$<CONFIG:Release>:-s>)
         target_link_options(harfbuzz PRIVATE -Wl,--export-all-symbols $<$<CONFIG:Release>:-s>)
@@ -314,7 +336,7 @@ add_library(guik_core ${GUIK_LIB_TYPE} ${GUIK_CORE_SOURCES} "${GUIK_EMBEDDED_CPP
 guik_configure_library(guik_core)
 guik_add_win32_version_resource(guik_core
     PRODUCT_NAME "Gauderio UI Kit"
-    DESCRIPTION "Gauderio UI Kit - Core Runtime, Layout & Theme Engine"
+    DESCRIPTION "Core Runtime, Layout & Theme Engine"
 )
 target_include_directories(guik_core PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
@@ -357,7 +379,7 @@ add_library(guik_render_sdf ${GUIK_LIB_TYPE} ${GUIK_RENDER_SOURCES})
 guik_configure_library(guik_render_sdf)
 guik_add_win32_version_resource(guik_render_sdf
     PRODUCT_NAME "Gauderio UI Kit"
-    DESCRIPTION "Gauderio UI Kit - GPU SDF Renderer"
+    DESCRIPTION "GPU SDF Renderer"
 )
 target_link_libraries(guik_render_sdf
     PUBLIC
@@ -387,7 +409,7 @@ add_library(guik_platform_extras ${GUIK_LIB_TYPE} ${GUIK_PLATFORM_SOURCES})
 guik_configure_library(guik_platform_extras)
 guik_add_win32_version_resource(guik_platform_extras
     PRODUCT_NAME "Gauderio UI Kit"
-    DESCRIPTION "Gauderio UI Kit - Native Platform & Auto-Updater"
+    DESCRIPTION "Native Platform & Auto-Updater"
 )
 target_link_libraries(guik_platform_extras PUBLIC guik_core)
 if(WIN32)
@@ -420,7 +442,7 @@ add_library(guik_widgets_std ${GUIK_LIB_TYPE} ${GUIK_WIDGETS_STD_SOURCES})
 guik_configure_library(guik_widgets_std)
 guik_add_win32_version_resource(guik_widgets_std
     PRODUCT_NAME "Gauderio UI Kit"
-    DESCRIPTION "Gauderio UI Kit - Standard Desktop Widgets"
+    DESCRIPTION "Standard Desktop Widgets"
 )
 target_link_libraries(guik_widgets_std
     PUBLIC
@@ -441,7 +463,7 @@ if(GUIK_BUILD_MUSIC_WIDGETS)
     guik_configure_library(guik_widgets_music)
     guik_add_win32_version_resource(guik_widgets_music
         PRODUCT_NAME "Gauderio UI Kit"
-        DESCRIPTION "Gauderio UI Kit - Music & Audio UI Widgets"
+        DESCRIPTION "Music & Audio UI Widgets"
     )
     target_link_libraries(guik_widgets_music
         PUBLIC
@@ -518,7 +540,7 @@ if(WIN32 AND GUIK_BUILD_INNO_TOOLS)
     )
     guik_add_win32_version_resource(guik_inno_splash
         PRODUCT_NAME "Gauderio UI Kit"
-        DESCRIPTION "Gauderio UI Kit - Inno Setup Live Splash Compositor"
+        DESCRIPTION "Inno Setup Live Splash Compositor"
     )
     target_include_directories(guik_inno_splash PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
     target_compile_definitions(guik_inno_splash PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
@@ -534,6 +556,6 @@ if(WIN32 AND GUIK_BUILD_INNO_TOOLS)
     target_link_libraries(guik_inno_tokens PRIVATE guik_core)
     guik_add_win32_version_resource(guik_inno_tokens
         PRODUCT_NAME "Gauderio UI Kit"
-        DESCRIPTION "Gauderio UI Kit - Inno Setup Theme Token Generator"
+        DESCRIPTION "Inno Setup Theme Token Generator"
     )
 endif()
