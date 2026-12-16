@@ -790,6 +790,63 @@ TEST_CASE("Dialog mounted in a real Window centers cleanly and lays out bodyHost
     CHECK(l2->bounds().y >= s1->bounds().bottom() + 7.0f);
     CHECK(s2->bounds().y >= l2->bounds().bottom() + 7.0f);
     CHECK(s2->bounds().w == Catch::Approx(504.0f));
+
+    // Mid-open: card and bodyHost children slide vertically and fade together cleanly!
+    app.pumpOnce(40.0f);
+    REQUIRE(dlg->animProgress() > 0.05f);
+    REQUIRE(dlg->animProgress() < 1.0f);
+    {
+        guik::DrawList dl;
+        dlg->renderTree(dl, app.tokens());
+        bool found_shifted_theme_label = false;
+        for (const auto& cmd : dl.commands()) {
+            if (cmd.kind == guik::DrawCmdKind::Text && cmd.text_or_asset == "Theme") {
+                CHECK(cmd.rect.y > l1->bounds().y);
+                CHECK(cmd.fill_color.a < 0.99f);
+                found_shifted_theme_label = true;
+            }
+        }
+        CHECK(found_shifted_theme_label);
+    }
+
+    // Finish open animation -> zero slide offset, full alpha
+    for (int i = 0; i < 20; ++i) app.pumpOnce(16.0f);
+    CHECK(dlg->animProgress() == Catch::Approx(1.0f));
+
+    // Close: bodyHost stays visible so controls fade/slide smoothly out, yet hitTest ignores them immediately!
+    dlg->close();
+    CHECK_FALSE(dlg->isOpen());
+    CHECK(dlg->visible());
+    CHECK(dlg->bodyHost()->visible());
+    CHECK(win->eventRouter().hitTest(dlg, s1->bounds().center()) == nullptr);
+    {
+        auto* root_hit = win->eventRouter().hitTest(win->rootWidget(), s1->bounds().center());
+        CHECK(root_hit != dlg);
+        CHECK(root_hit != s1);
+    }
+
+    app.pumpOnce(50.0f);
+    CHECK(dlg->animProgress() > 0.01f);
+    CHECK(dlg->animProgress() < 1.0f);
+    {
+        guik::DrawList dl;
+        dlg->renderTree(dl, app.tokens());
+        bool found_fading_child = false;
+        for (const auto& cmd : dl.commands()) {
+            if (cmd.kind == guik::DrawCmdKind::Text && cmd.text_or_asset == "Theme") {
+                CHECK(cmd.rect.y > l1->bounds().y);
+                CHECK(cmd.fill_color.a < 0.99f);
+                found_fading_child = true;
+            }
+        }
+        CHECK(found_fading_child);
+    }
+
+    // Settle to closed -> Sleeping (0% idle CPU)
+    for (int i = 0; i < 20; ++i) app.pumpOnce(16.0f);
+    CHECK(dlg->animProgress() == Catch::Approx(0.0f));
+    CHECK_FALSE(dlg->visible());
+    CHECK(app.computePowerState() == guik::LoopPowerState::Sleeping);
 }
 
 TEST_CASE("ThumbnailGrid Filmstrip mode virtualizes horizontally, scrolls by wheel, and supports multi-select; DropdownMenu anchors cleanly", "[widgets][filmstrip][menu]") {

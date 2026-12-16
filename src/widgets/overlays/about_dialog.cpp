@@ -383,7 +383,7 @@ void AboutDialog::onRender(DrawList& dl, const ThemeTokens& theme) {
     drawModalBackdrop(dl, theme, p);
 
     RectF card = cardRect();
-    card.y += (1.0f - p) * (open_ ? 10.0f : 8.0f);
+    card.y += modalCardSlideOffsetY(open_, p);
     const CornerRadii radii = CornerRadii::all(theme.radius.card);
     const CornerRadii top_radii = CornerRadii::top(theme.radius.card);
     auto fade = [p](Color c) { return c.withAlpha(c.a * p); };

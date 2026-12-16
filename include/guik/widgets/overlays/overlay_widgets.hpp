@@ -62,6 +62,7 @@ public:
     void syncBoundsFromYoga(Vec2F parent_origin = {0.0f, 0.0f}) override;
     void onPointerEvent(PointerEvent& ev) override;
     void onKeyEvent(KeyEvent& ev) override;
+    void renderTree(DrawList& dl, const ThemeTokens& theme, bool debug_yoga_overlay = false) override;
     void onRender(DrawList& dl, const ThemeTokens& theme) override;
     void onRenderOverlay(DrawList& dl, const ThemeTokens& theme) override;
     Signal<bool> onConfirmed;

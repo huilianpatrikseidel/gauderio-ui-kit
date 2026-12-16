@@ -19,7 +19,7 @@ using namespace detail;
 // 32. Dialog
 Dialog::Dialog(std::string title, ApplicationContext* ctx) : Overlay(ctx), title_(std::move(title)) {
     animate_open_close_ = true;
-    open_anim_ms_ = 180.0f;
+    open_anim_ms_ = 185.0f;
     close_anim_ms_ = 145.0f;
     body_host_ = emplaceChild<Widget>(ctx);
     body_host_->style().direction = FlexDirection::Column;
@@ -38,7 +38,6 @@ void Dialog::close() {
     if (!open_) return;
     hovered_btn_ = -1;
     Overlay::close();
-    if (!open_ && body_host_) body_host_->setVisible(false);
 }
 
 float Dialog::computeAutoHeight() const noexcept {
@@ -123,7 +122,8 @@ void Dialog::applyStyleToYoga() {
 
 void Dialog::syncBoundsFromYoga(Vec2F parent_origin) {
     Overlay::syncBoundsFromYoga(parent_origin);
-    if (!open_ || !body_host_) return;
+    const bool active = open_ || anim_progress_ > 0.01f;
+    if (!visible_ || !active || !body_host_) return;
     const RectF box = dialogRect();
     body_host_->syncBoundsFromYoga({box.x + 18.0f, box.y + 46.0f});
 }
@@ -173,23 +173,33 @@ void Dialog::onPointerEvent(PointerEvent& ev) {
     }
 }
 
+void Dialog::renderTree(DrawList& dl, const ThemeTokens& theme, bool debug_yoga_overlay) {
+    if (!visible_) return;
+    if (!open_ && anim_progress_ <= 0.01f) return;
+    const size_t op_depth = dl.opacityDepth();
+    const size_t off_depth = dl.offsetDepth();
+    Widget::renderTree(dl, theme, debug_yoga_overlay);
+    while (dl.opacityDepth() > op_depth) dl.popOpacity();
+    while (dl.offsetDepth() > off_depth) dl.popOffset();
+}
+
 void Dialog::onRender(DrawList& dl, const ThemeTokens& theme) {
     if (!open_ && anim_progress_ <= 0.01f) return;
     const float p = effectiveOpacity();
     drawModalBackdrop(dl, theme, p);
 
-    RectF box = dialogRect();
-    if (!open_) {
-        box.y += (1.0f - p) * 8.0f;
-    }
+    dl.pushOffset({0.0f, modalCardSlideOffsetY(open_, p)});
+    dl.pushOpacity(p);
+    const RectF box = dialogRect();
+
     dl.drawShadow(box, CornerRadii::all(theme.radius.lg), theme.elevation.lg_blur,
                   {0.0f, theme.elevation.lg_offset_y * p},
-                  theme.elevation.shadow_color.withAlpha(theme.elevation.shadow_color.a * p));
+                  theme.elevation.shadow_color);
     dl.drawRoundedRect(box, theme.radius.lg,
-                       theme.color.bg.surface_elevated.withAlpha(theme.color.bg.surface_elevated.a * p),
-                       theme.color.border.accent_subtle.withAlpha(theme.color.border.accent_subtle.a * p), 1.0f);
+                       theme.color.bg.surface_elevated,
+                       theme.color.border.accent_subtle, 1.0f);
     dl.drawText({box.x + 18.0f, box.y + 14.0f, box.w - 36.0f, 24.0f}, title_,
-                theme.color.accent.text_on_surface.withAlpha(p), theme.typography.size_md, FontFamilyKind::UiSans, 600);
+                theme.color.accent.text_on_surface, theme.typography.size_md, FontFamilyKind::UiSans, 600);
     if (!body_.empty()) {
         const float avail_w = std::max(40.0f, box.w - 36.0f);
         const auto lines = wrapTextLines(ctx_, body_, avail_w, true, FontFamilyKind::UiSans,
@@ -199,7 +209,7 @@ void Dialog::onRender(DrawList& dl, const ThemeTokens& theme) {
             if (y > box.bottom() - 52.0f) break;
             if (!line.empty()) {
                 dl.drawText({box.x + 18.0f, y, avail_w, 18.0f}, line,
-                            theme.color.text.secondary.withAlpha(p), theme.typography.size_sm,
+                            theme.color.text.secondary, theme.typography.size_sm,
                             FontFamilyKind::UiSans, 400, TextAlignH::Left, TextAlignV::Top);
             }
             y += line.empty() ? 10.0f : 19.0f;
@@ -209,9 +219,7 @@ void Dialog::onRender(DrawList& dl, const ThemeTokens& theme) {
 
 void Dialog::onRenderOverlay(DrawList& dl, const ThemeTokens& theme) {
     if (!open_ && anim_progress_ <= 0.01f) return;
-    const float p = effectiveOpacity();
-    RectF box = dialogRect();
-    if (!open_) box.y += (1.0f - p) * 8.0f;
+    const RectF box = dialogRect();
 
     const RectF can_r = cancelButtonRect(box);
     const RectF ok_r = confirmButtonRect(box);
@@ -219,13 +227,13 @@ void Dialog::onRenderOverlay(DrawList& dl, const ThemeTokens& theme) {
         const float footer_h = 56.0f;
         const RectF footer{box.x + 1.0f, box.bottom() - footer_h, std::max(10.0f, box.w - 2.0f), footer_h - 1.0f};
         dl.drawRoundedRect(footer, CornerRadii::bottom(std::max(0.0f, theme.radius.lg - 1.0f)),
-                           theme.color.bg.surface_elevated.withAlpha(p));
+                           theme.color.bg.surface_elevated);
         dl.drawLine({footer.x, footer.y}, {footer.right(), footer.y},
-                    1.0f, theme.color.border.subtle.withAlpha(theme.color.border.subtle.a * p));
+                    1.0f, theme.color.border.subtle);
     }
 
-    drawModalActionButton(dl, theme, can_r, cancel_label_, false, hovered_btn_ == 0, p);
-    drawModalActionButton(dl, theme, ok_r, confirm_label_, true, hovered_btn_ == 1, p);
+    drawModalActionButton(dl, theme, can_r, cancel_label_, false, hovered_btn_ == 0, 1.0f);
+    drawModalActionButton(dl, theme, ok_r, confirm_label_, true, hovered_btn_ == 1, 1.0f);
 }
 
 } // namespace gauderio::ui

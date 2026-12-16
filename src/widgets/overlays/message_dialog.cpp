@@ -123,35 +123,29 @@ void MessageDialog::onPointerEvent(PointerEvent& ev) {
 void MessageDialog::onRender(DrawList& dl, const ThemeTokens& theme) {
     Dialog::onRender(dl, theme);
     if (!open_ && anim_progress_ <= 0.01f) return;
-    const float p = open_ ? std::max(0.08f, std::clamp(anim_progress_, 0.0f, 1.0f))
-                          : std::clamp(anim_progress_, 0.0f, 1.0f);
-    RectF box = dialogRect();
-    if (!open_) box.y += (1.0f - p) * 8.0f;
+    const RectF box = dialogRect();
 
     // Semantic top severity bar
     if (severity_ != MessageSeverity::Info) {
         const Color sev_col = (severity_ == MessageSeverity::Danger)
                                   ? theme.color.status.danger
                                   : theme.color.status.warning;
-        dl.drawRoundedRect({box.x + 18.0f, box.y + 4.0f, box.w - 36.0f, 3.0f}, 1.5f, sev_col.withAlpha(p));
+        dl.drawRoundedRect({box.x + 18.0f, box.y + 4.0f, box.w - 36.0f, 3.0f}, 1.5f, sev_col);
     }
 }
 
 void MessageDialog::onRenderOverlay(DrawList& dl, const ThemeTokens& theme) {
     Dialog::onRenderOverlay(dl, theme);
     if (!open_ && anim_progress_ <= 0.01f) return;
-    const float p = open_ ? std::max(0.08f, std::clamp(anim_progress_, 0.0f, 1.0f))
-                          : std::clamp(anim_progress_, 0.0f, 1.0f);
-    RectF box = dialogRect();
-    if (!open_) box.y += (1.0f - p) * 8.0f;
+    const RectF box = dialogRect();
 
     const RectF sec_r = secondaryButtonRect(box);
     if (!sec_r.empty()) {
         const Color sbg = secondary_hovered_ ? theme.color.status.danger : theme.color.bg.surface;
         const Color sfg = secondary_hovered_ ? theme.color.status.on_danger : theme.color.status.danger;
-        dl.drawRoundedRect(sec_r, theme.radius.sm, sbg.withAlpha(sbg.a * p),
-                           theme.color.status.danger.withAlpha(0.75f * p), 1.0f);
-        dl.drawText(sec_r, secondary_label_, sfg.withAlpha(p), theme.typography.size_sm,
+        dl.drawRoundedRect(sec_r, theme.radius.sm, sbg,
+                           theme.color.status.danger.withAlpha(0.75f), 1.0f);
+        dl.drawText(sec_r, secondary_label_, sfg, theme.typography.size_sm,
                     FontFamilyKind::UiSans, 600, TextAlignH::Center, TextAlignV::Middle);
     }
 }

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <cstdint>
 #include <memory>
 #include <span>
@@ -91,6 +92,10 @@ public:
         commands_.clear();
         overlay_commands_.clear();
         damage_rects_.clear();
+        opacity_stack_.clear();
+        offset_stack_.clear();
+        current_opacity_ = 1.0f;
+        current_offset_ = {};
         overlay_depth_ = 0;
     }
 
@@ -123,6 +128,37 @@ public:
         DrawCommand cmd{};
         cmd.kind = DrawCmdKind::PopClip;
         push(std::move(cmd));
+    }
+
+    /// Multiplies subsequent draw command alpha by clamped [0, 1] opacity until popOpacity().
+    void pushOpacity(float opacity) {
+        opacity_stack_.push_back(current_opacity_);
+        current_opacity_ = current_opacity_ * std::clamp(opacity, 0.0f, 1.0f);
+    }
+
+    void popOpacity() noexcept {
+        if (!opacity_stack_.empty()) {
+            current_opacity_ = opacity_stack_.back();
+            opacity_stack_.pop_back();
+        } else {
+            current_opacity_ = 1.0f;
+        }
+    }
+
+    /// Translates subsequent draw commands (including deferred overlays and clips) until popOffset().
+    void pushOffset(Vec2F offset) {
+        offset_stack_.push_back(current_offset_);
+        current_offset_.x += offset.x;
+        current_offset_.y += offset.y;
+    }
+
+    void popOffset() noexcept {
+        if (!offset_stack_.empty()) {
+            current_offset_ = offset_stack_.back();
+            offset_stack_.pop_back();
+        } else {
+            current_offset_ = {};
+        }
     }
 
     void drawRoundedRect(RectF rect, CornerRadii radii, Color fill, Color border = Color::transparent(),
@@ -300,9 +336,38 @@ public:
     [[nodiscard]] const std::vector<DrawCommand>& commands() const noexcept { return commands_; }
     [[nodiscard]] const std::vector<RectF>& damageRects() const noexcept { return damage_rects_; }
     [[nodiscard]] size_t size() const noexcept { return commands_.size(); }
+    [[nodiscard]] size_t opacityDepth() const noexcept { return opacity_stack_.size(); }
+    [[nodiscard]] size_t offsetDepth() const noexcept { return offset_stack_.size(); }
 
 private:
     void push(DrawCommand&& cmd) {
+        if (cmd.kind != DrawCmdKind::PopClip) {
+            if (current_offset_.x != 0.0f || current_offset_.y != 0.0f) {
+                if (cmd.kind == DrawCmdKind::Line) {
+                    cmd.p0.x += current_offset_.x;
+                    cmd.p0.y += current_offset_.y;
+                    cmd.p1.x += current_offset_.x;
+                    cmd.p1.y += current_offset_.y;
+                } else if (cmd.kind == DrawCmdKind::Bezier) {
+                    cmd.p0.x += current_offset_.x;
+                    cmd.p0.y += current_offset_.y;
+                    cmd.p1.x += current_offset_.x;
+                    cmd.p1.y += current_offset_.y;
+                    cmd.p2.x += current_offset_.x;
+                    cmd.p2.y += current_offset_.y;
+                    cmd.p3.x += current_offset_.x;
+                    cmd.p3.y += current_offset_.y;
+                } else {
+                    cmd.rect.x += current_offset_.x;
+                    cmd.rect.y += current_offset_.y;
+                }
+            }
+            if (current_opacity_ < 0.9999f) {
+                cmd.fill_color = cmd.fill_color.withAlpha(cmd.fill_color.a * current_opacity_);
+                cmd.border_color = cmd.border_color.withAlpha(cmd.border_color.a * current_opacity_);
+                cmd.secondary_color = cmd.secondary_color.withAlpha(cmd.secondary_color.a * current_opacity_);
+            }
+        }
         if (overlay_depth_ > 0) overlay_commands_.push_back(std::move(cmd));
         else commands_.push_back(std::move(cmd));
     }
@@ -310,6 +375,10 @@ private:
     std::vector<DrawCommand> commands_;
     std::vector<DrawCommand> overlay_commands_;
     std::vector<RectF> damage_rects_;
+    std::vector<float> opacity_stack_;
+    std::vector<Vec2F> offset_stack_;
+    float current_opacity_{1.0f};
+    Vec2F current_offset_{};
     int overlay_depth_{0};
 };
 

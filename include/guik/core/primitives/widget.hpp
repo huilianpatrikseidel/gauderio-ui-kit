@@ -177,6 +177,7 @@ public:
     /// Returns true if this widget currently has an expanded floating popup (e.g. open DropdownList)
     /// that must win hit-testing over later sibling widgets.
     [[nodiscard]] virtual bool hasActivePopup() const noexcept { return false; }
+    [[nodiscard]] virtual bool hitTestChildren() const noexcept { return true; }
     [[nodiscard]] virtual bool hitTestSelf(Vec2F point) const noexcept {
         return visible_ && bounds_.contains(point);
     }
@@ -191,7 +192,7 @@ public:
     virtual void onFocusChanged(bool /*focused*/, bool /*focus_visible*/) {}
 
     // Rendering traversal
-    void renderTree(DrawList& dl, const ThemeTokens& theme, bool debug_yoga_overlay = false);
+    virtual void renderTree(DrawList& dl, const ThemeTokens& theme, bool debug_yoga_overlay = false);
     virtual void onRender(DrawList& /*dl*/, const ThemeTokens& /*theme*/) {}
     virtual void onRenderOverlay(DrawList& /*dl*/, const ThemeTokens& /*theme*/) {}
 
@@ -372,6 +373,7 @@ public:
     [[nodiscard]] WeakRef<Widget> anchor() const noexcept { return anchor_; }
 
     void onKeyEvent(KeyEvent& ev) override;
+    [[nodiscard]] bool hitTestChildren() const noexcept override { return open_; }
     [[nodiscard]] A11yRole accessibleRole() const noexcept override { return A11yRole::Dialog; }
 
     Signal<bool> onOpenChanged;

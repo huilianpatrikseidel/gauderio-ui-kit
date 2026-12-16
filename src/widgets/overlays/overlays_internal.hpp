@@ -57,6 +57,10 @@ namespace gauderio::ui::detail {
     return centered_y;
 }
 
+[[nodiscard]] constexpr float modalCardSlideOffsetY(bool open, float opacity) noexcept {
+    return (1.0f - opacity) * (open ? 10.0f : 8.0f);
+}
+
 inline void animateOpenCloseTween(Widget* owner,
                                   ApplicationContext* ctx,
                                   AnimationId& anim_id,

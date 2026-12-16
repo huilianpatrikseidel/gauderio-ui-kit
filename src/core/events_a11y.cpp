@@ -48,6 +48,7 @@ RectF FocusManager::activeImeRect() const noexcept {
 static void collectFocusable(Widget* w, std::vector<Widget*>& out) {
     if (!w || !w->visible()) return;
     if (w->isFocusable()) out.push_back(w);
+    if (!w->hitTestChildren()) return;
     for (const auto& c : w->children()) {
         collectFocusable(c.get(), out);
     }
@@ -74,10 +75,12 @@ bool FocusManager::moveFocus(Widget* root, bool reverse) {
 
 static Widget* hitTestActivePopups(Widget* node, Vec2F point) {
     if (!node || !node->visible()) return nullptr;
-    const auto& kids = node->children();
-    for (auto it = kids.rbegin(); it != kids.rend(); ++it) {
-        if (Widget* hit = hitTestActivePopups(it->get(), point)) {
-            return hit;
+    if (node->hitTestChildren()) {
+        const auto& kids = node->children();
+        for (auto it = kids.rbegin(); it != kids.rend(); ++it) {
+            if (Widget* hit = hitTestActivePopups(it->get(), point)) {
+                return hit;
+            }
         }
     }
     if (node->hasActivePopup() && node->hitTestSelf(point)) {
@@ -90,11 +93,13 @@ static Widget* hitTestNormal(Widget* node, Vec2F point) {
     if (!node || !node->visible()) return nullptr;
     if (node->clipChildren() && !node->bounds().contains(point)) return nullptr;
 
-    // Reverse iteration so top-most (last painted) children/overlays win hit testing
-    const auto& kids = node->children();
-    for (auto it = kids.rbegin(); it != kids.rend(); ++it) {
-        if (Widget* hit = hitTestNormal(it->get(), point)) {
-            return hit;
+    if (node->hitTestChildren()) {
+        // Reverse iteration so top-most (last painted) children/overlays win hit testing
+        const auto& kids = node->children();
+        for (auto it = kids.rbegin(); it != kids.rend(); ++it) {
+            if (Widget* hit = hitTestNormal(it->get(), point)) {
+                return hit;
+            }
         }
     }
     return node->hitTestSelf(point) ? node : nullptr;
