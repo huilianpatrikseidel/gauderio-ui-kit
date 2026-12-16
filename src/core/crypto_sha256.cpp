@@ -1,5 +1,6 @@
 #include "guik/core/crypto_sha256.hpp"
 
+#include <array>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
