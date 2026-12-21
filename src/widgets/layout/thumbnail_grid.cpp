@@ -277,13 +277,101 @@ void ThumbnailGrid::clearSelection(bool emit_signal) {
 }
 
 std::string ThumbnailGrid::tooltipForPoint(Vec2F pos) const {
-    if (marquee_selecting_) return {};
+    if (marquee_selecting_ || reorder_dragging_) return {};
     const int32_t idx = hitTile(pos);
     if (idx >= 0 && static_cast<size_t>(idx) < items_.size()) {
         const auto& tip = items_[static_cast<size_t>(idx)].tooltip_text;
         if (!tip.empty()) return tip;
     }
     return tooltipText();
+}
+
+void ThumbnailGrid::computeReorderTarget(Vec2F pos,
+                                         size_t& out_slot,
+                                         size_t& out_row,
+                                         size_t& out_col_edge) const noexcept {
+    if (items_.empty()) {
+        out_slot = 0;
+        out_row = 0;
+        out_col_edge = 0;
+        return;
+    }
+    const Vec2F content = screenToContent(pos);
+    const float step_x = cell_w_ + cell_gap_;
+    const float cx = content.x - 8.0f;
+    if (layout_mode_ == ThumbnailLayoutMode::Filmstrip) {
+        const int64_t edge = std::clamp<int64_t>(
+            static_cast<int64_t>(std::round(cx / step_x)),
+            0, static_cast<int64_t>(items_.size()));
+        out_slot = static_cast<size_t>(edge);
+        out_row = 0;
+        out_col_edge = out_slot;
+        return;
+    }
+    const size_t cols = computeColumns();
+    const size_t total_rows = std::max<size_t>(1, (items_.size() + cols - 1) / cols);
+    const float step_y = cell_h_ + cell_gap_;
+    const float cy = content.y - 8.0f;
+    const int64_t r = std::clamp<int64_t>(
+        static_cast<int64_t>(std::floor(cy / step_y)),
+        0, static_cast<int64_t>(total_rows) - 1);
+    const int64_t c_edge = std::clamp<int64_t>(
+        static_cast<int64_t>(std::round(cx / step_x)),
+        0, static_cast<int64_t>(cols));
+    out_row = static_cast<size_t>(r);
+    out_col_edge = static_cast<size_t>(c_edge);
+    out_slot = std::min(items_.size(), out_row * cols + out_col_edge);
+}
+
+bool ThumbnailGrid::commitReorder(const std::vector<uint64_t>& moved_ids, size_t raw_insert_idx) {
+    if (moved_ids.empty() || items_.size() < 2) return false;
+    std::unordered_set<uint64_t> moved_set(moved_ids.begin(), moved_ids.end());
+
+    const size_t clamped_raw = std::min(raw_insert_idx, items_.size());
+    size_t moved_before = 0;
+    for (size_t i = 0; i < clamped_raw; ++i) {
+        if (moved_set.contains(items_[i].id)) ++moved_before;
+    }
+
+    std::vector<ThumbnailItem> moved_items;
+    std::vector<ThumbnailItem> remaining;
+    moved_items.reserve(moved_ids.size());
+    remaining.reserve(items_.size());
+    for (auto& it : items_) {
+        if (moved_set.contains(it.id)) moved_items.push_back(it);
+        else remaining.push_back(it);
+    }
+    if (moved_items.empty() || remaining.empty()) return false;
+
+    const size_t insert_at = std::min(clamped_raw - moved_before, remaining.size());
+    std::vector<ThumbnailItem> reordered;
+    reordered.reserve(items_.size());
+    reordered.insert(reordered.end(), remaining.begin(), remaining.begin() + static_cast<ptrdiff_t>(insert_at));
+    reordered.insert(reordered.end(), moved_items.begin(), moved_items.end());
+    reordered.insert(reordered.end(), remaining.begin() + static_cast<ptrdiff_t>(insert_at), remaining.end());
+
+    bool changed = (reordered.size() == items_.size());
+    if (changed) {
+        bool any_diff = false;
+        for (size_t i = 0; i < items_.size(); ++i) {
+            if (reordered[i].id != items_[i].id) {
+                any_diff = true;
+                break;
+            }
+        }
+        changed = any_diff;
+    }
+    if (!changed) return false;
+
+    std::vector<uint64_t> emitted_ids;
+    emitted_ids.reserve(moved_items.size());
+    for (const auto& m : moved_items) emitted_ids.push_back(m.id);
+
+    items_ = std::move(reordered);
+    recomputeGridMetrics();
+    markVisualDirty();
+    onItemsReordered.emit(emitted_ids, clamped_raw);
+    return true;
 }
 
 void ThumbnailGrid::syncBoundsFromYoga(Vec2F parent_origin) {
@@ -296,6 +384,34 @@ void ThumbnailGrid::onPointerEvent(PointerEvent& ev) {
     if (ev.handled) return;
 
     if (ev.kind == PointerEventKind::Move) {
+        if (reorder_candidate_) {
+            const float dx = ev.pos.x - drag_start_pos_.x;
+            const float dy = ev.pos.y - drag_start_pos_.y;
+            if (!reorder_dragging_ && (dx * dx + dy * dy) >= 25.0f) {
+                reorder_dragging_ = true;
+            }
+            if (reorder_dragging_) {
+                if (layout_mode_ == ThumbnailLayoutMode::Filmstrip) {
+                    if (bounds_.w > 64.0f) {
+                        if (ev.pos.x < bounds_.x + 24.0f && scroll_offset_.x > 0.0f) {
+                            setScrollOffset({scroll_offset_.x - 14.0f, scroll_offset_.y});
+                        } else if (ev.pos.x > bounds_.right() - 24.0f) {
+                            setScrollOffset({scroll_offset_.x + 14.0f, scroll_offset_.y});
+                        }
+                    }
+                } else if (bounds_.h > 64.0f) {
+                    if (ev.pos.y < bounds_.y + 24.0f && scroll_offset_.y > 0.0f) {
+                        setScrollOffset({scroll_offset_.x, scroll_offset_.y - 14.0f});
+                    } else if (ev.pos.y > bounds_.bottom() - 24.0f) {
+                        setScrollOffset({scroll_offset_.x, scroll_offset_.y + 14.0f});
+                    }
+                }
+                computeReorderTarget(ev.pos, reorder_insert_idx_, reorder_bar_row_, reorder_bar_col_);
+                markVisualDirty();
+                ev.consume();
+                return;
+            }
+        }
         if (multi_select_ && drag_candidate_) {
             const float dx = ev.pos.x - drag_start_pos_.x;
             const float dy = ev.pos.y - drag_start_pos_.y;
@@ -377,6 +493,42 @@ void ThumbnailGrid::onPointerEvent(PointerEvent& ev) {
         if (hovered_idx_ != -1) { hovered_idx_ = -1; markVisualDirty(); }
     } else if (ev.kind == PointerEventKind::Down && ev.button == PointerButton::Left) {
         const int32_t idx = hitTile(ev.pos);
+        const bool shift = hasMod(ev.mods, KeyMod::Shift);
+        const bool ctrl = hasMod(ev.mods, KeyMod::Primary) || hasMod(ev.mods, KeyMod::Ctrl) || hasMod(ev.mods, KeyMod::Super);
+
+        // Hybrid interaction: dragging directly from a thumbnail reorders; dragging from empty space marquees.
+        if (reorder_enabled_ && idx >= 0 && !shift && !ctrl) {
+            const uint64_t tid = items_[static_cast<size_t>(idx)].id;
+            reorder_candidate_ = (items_.size() > 1);
+            reorder_dragging_ = false;
+            reorder_moved_ids_.clear();
+            reorder_moved_set_.clear();
+            reorder_pending_collapse_id_ = 0;
+            drag_candidate_ = false;
+            marquee_selecting_ = false;
+            drag_start_pos_ = ev.pos;
+            drag_start_content_ = screenToContent(ev.pos);
+            drag_end_content_ = drag_start_content_;
+
+            if (multi_select_ && selected_ids_.size() > 1 && isSelected(tid)) {
+                reorder_pending_collapse_id_ = tid;
+                for (const auto& it : items_) {
+                    if (isSelected(it.id)) {
+                        reorder_moved_ids_.push_back(it.id);
+                        reorder_moved_set_.insert(it.id);
+                    }
+                }
+            } else {
+                anchor_id_ = tid;
+                pre_drag_selection_.clear();
+                applySelectionState({tid}, tid, true);
+                reorder_moved_ids_.push_back(tid);
+                reorder_moved_set_.insert(tid);
+            }
+            ev.consume();
+            return;
+        }
+
         if (!multi_select_) {
             if (idx >= 0) {
                 const uint64_t tid = items_[static_cast<size_t>(idx)].id;
@@ -387,12 +539,15 @@ void ThumbnailGrid::onPointerEvent(PointerEvent& ev) {
             return;
         }
 
-        const bool shift = hasMod(ev.mods, KeyMod::Shift);
-        const bool ctrl = hasMod(ev.mods, KeyMod::Primary) || hasMod(ev.mods, KeyMod::Ctrl) || hasMod(ev.mods, KeyMod::Super);
         pre_drag_selection_ = selected_ids_;
         drag_candidate_ = !shift;
         marquee_selecting_ = false;
         marquee_additive_ = ctrl;
+        reorder_candidate_ = false;
+        reorder_dragging_ = false;
+        reorder_pending_collapse_id_ = 0;
+        reorder_moved_ids_.clear();
+        reorder_moved_set_.clear();
         drag_start_pos_ = ev.pos;
         drag_start_content_ = screenToContent(ev.pos);
         drag_end_content_ = drag_start_content_;
@@ -444,6 +599,30 @@ void ThumbnailGrid::onPointerEvent(PointerEvent& ev) {
             ev.consume();
         }
     } else if (ev.kind == PointerEventKind::Up && ev.button == PointerButton::Left) {
+        if (reorder_candidate_ || reorder_dragging_) {
+            const bool was_reorder = reorder_dragging_;
+            const size_t insert_idx = reorder_insert_idx_;
+            const uint64_t collapse_id = reorder_pending_collapse_id_;
+            const auto moved = std::move(reorder_moved_ids_);
+            reorder_candidate_ = false;
+            reorder_dragging_ = false;
+            reorder_pending_collapse_id_ = 0;
+            reorder_moved_ids_.clear();
+            reorder_moved_set_.clear();
+
+            if (was_reorder) {
+                commitReorder(moved, insert_idx);
+                markVisualDirty();
+                ev.consume();
+                return;
+            }
+            if (collapse_id != 0) {
+                anchor_id_ = collapse_id;
+                applySelectionState({collapse_id}, collapse_id, true);
+                ev.consume();
+                return;
+            }
+        }
         if (drag_candidate_ || marquee_selecting_) {
             const bool was_marquee = marquee_selecting_;
             drag_candidate_ = false;
@@ -460,6 +639,18 @@ void ThumbnailGrid::onKeyEvent(KeyEvent& ev) {
     if (!enabled_ || !ev.pressed) return;
     const bool shift = hasMod(ev.mods, KeyMod::Shift);
     const bool ctrl = hasMod(ev.mods, KeyMod::Primary) || hasMod(ev.mods, KeyMod::Ctrl) || hasMod(ev.mods, KeyMod::Super);
+    const bool alt = hasMod(ev.mods, KeyMod::Alt);
+
+    if (ev.scancode == SDL_SCANCODE_ESCAPE && reorder_dragging_) {
+        reorder_dragging_ = false;
+        reorder_candidate_ = false;
+        reorder_pending_collapse_id_ = 0;
+        reorder_moved_ids_.clear();
+        reorder_moved_set_.clear();
+        markVisualDirty();
+        ev.consume();
+        return;
+    }
 
     if (multi_select_ && ev.scancode == SDL_SCANCODE_ESCAPE && marquee_selecting_) {
         marquee_selecting_ = false;
@@ -468,6 +659,38 @@ void ThumbnailGrid::onKeyEvent(KeyEvent& ev) {
         markVisualDirty();
         ev.consume();
         return;
+    }
+
+    if (alt && reorder_enabled_ && !selected_ids_.empty() && items_.size() > 1) {
+        const size_t cols = computeColumns();
+        int32_t delta = 0;
+        if (ev.scancode == SDL_SCANCODE_LEFT) delta = -1;
+        else if (ev.scancode == SDL_SCANCODE_RIGHT) delta = 1;
+        else if (layout_mode_ == ThumbnailLayoutMode::Grid && ev.scancode == SDL_SCANCODE_UP) delta = -static_cast<int32_t>(cols);
+        else if (layout_mode_ == ThumbnailLayoutMode::Grid && ev.scancode == SDL_SCANCODE_DOWN) delta = static_cast<int32_t>(cols);
+        if (delta != 0) {
+            std::vector<uint64_t> moved;
+            int32_t first_idx = -1;
+            int32_t last_idx = -1;
+            for (size_t i = 0; i < items_.size(); ++i) {
+                if (isSelected(items_[i].id)) {
+                    moved.push_back(items_[i].id);
+                    if (first_idx < 0) first_idx = static_cast<int32_t>(i);
+                    last_idx = static_cast<int32_t>(i);
+                }
+            }
+            if (!moved.empty()) {
+                const int32_t anchor = (delta < 0) ? first_idx : (last_idx + 1);
+                const size_t target = static_cast<size_t>(
+                    std::clamp<int32_t>(anchor + delta, 0, static_cast<int32_t>(items_.size())));
+                if (commitReorder(moved, target)) {
+                    const int32_t focus_idx = indexOfId(selected_id_);
+                    if (focus_idx >= 0) ensureIndexVisible(static_cast<size_t>(focus_idx));
+                }
+            }
+            ev.consume();
+            return;
+        }
     }
 
     if (multi_select_ && ctrl && ev.scancode == SDL_SCANCODE_A) {
@@ -562,6 +785,8 @@ void ThumbnailGrid::onRender(DrawList& dl, const ThemeTokens& theme) {
         const bool sel = isSelected(item.id);
         const bool primary = (item.id == selected_id_);
         const bool hov = (!sel && static_cast<int32_t>(i) == hovered_idx_);
+        const bool ghost = (reorder_dragging_ && reorder_moved_set_.contains(item.id));
+        if (ghost) dl.pushOpacity(0.45f);
         dl.drawRoundedRect(tile, tile_rad,
                            sel ? theme.color.bg.surface_selected
                                : (hov ? theme.color.bg.surface_hover : theme.color.bg.surface),
@@ -689,6 +914,20 @@ void ThumbnailGrid::onRender(DrawList& dl, const ThemeTokens& theme) {
                         FontFamilyKind::DisplayMono, 400, TextAlignH::Center, TextAlignV::Middle);
         }
         dl.popClip();
+        if (ghost) dl.popOpacity();
+    }
+
+    if (reorder_dragging_ && !items_.empty()) {
+        const float step_x = cell_w_ + cell_gap_;
+        const float ix = bounds_.x + 8.0f + static_cast<float>(reorder_bar_col_) * step_x - cell_gap_ * 0.5f - scroll_offset_.x;
+        const float iy = (layout_mode_ == ThumbnailLayoutMode::Filmstrip)
+            ? (bounds_.y + 6.0f)
+            : (bounds_.y + 8.0f + static_cast<float>(reorder_bar_row_) * (cell_h_ + cell_gap_) - scroll_offset_.y);
+        const float ih = (layout_mode_ == ThumbnailLayoutMode::Filmstrip) ? eff_h : cell_h_;
+        const RectF bar{ix - 1.5f, iy + 2.0f, 3.0f, std::max(8.0f, ih - 4.0f)};
+        dl.drawRoundedRect(bar, 1.5f, theme.color.accent.primary);
+        dl.drawCircle({ix, bar.y}, 3.5f, theme.color.accent.primary);
+        dl.drawCircle({ix, bar.bottom()}, 3.5f, theme.color.accent.primary);
     }
 
     if (marquee_selecting_) {

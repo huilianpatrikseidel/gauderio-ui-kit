@@ -525,6 +525,9 @@ public:
     void setMultiSelectEnabled(bool enabled) noexcept { multi_select_ = enabled; markVisualDirty(); }
     [[nodiscard]] bool multiSelectEnabled() const noexcept { return multi_select_; }
 
+    void setReorderEnabled(bool enabled) noexcept { reorder_enabled_ = enabled; markVisualDirty(); }
+    [[nodiscard]] bool reorderEnabled() const noexcept { return reorder_enabled_; }
+
     void setSelectedId(uint64_t id, bool emit_signal = false);
     void setSelectedIds(std::vector<uint64_t> ids, uint64_t primary_id = 0, bool emit_signal = false);
     void selectAll(bool emit_signal = true);
@@ -547,6 +550,8 @@ public:
     Signal<uint64_t> onSelectionChanged;
     Signal<const std::vector<uint64_t>&> onMultiSelectionChanged;
     Signal<size_t, size_t> onVisibleRangeChanged;
+    /// Emitted when drag-or-keyboard reordering completes: (moved_ids_in_visual_order, insert_index_before_removal).
+    Signal<const std::vector<uint64_t>&, size_t> onItemsReordered;
 
 private:
     void recomputeGridMetrics();
@@ -557,6 +562,8 @@ private:
     [[nodiscard]] RectF tileContentRect(size_t idx) const noexcept;
     [[nodiscard]] VisibleRange computeVisibleRange() const noexcept;
     [[nodiscard]] Vec2F screenToContent(Vec2F pos) const noexcept;
+    void computeReorderTarget(Vec2F pos, size_t& out_slot, size_t& out_row, size_t& out_col_edge) const noexcept;
+    bool commitReorder(const std::vector<uint64_t>& moved_ids, size_t raw_insert_idx);
     void ensureIndexVisible(size_t idx);
     void applySelectionState(std::vector<uint64_t> ids, uint64_t primary_id, bool emit_signal);
 
@@ -564,6 +571,7 @@ private:
     ThumbnailLayoutMode layout_mode_{ThumbnailLayoutMode::Grid};
     bool enabled_{true};
     bool multi_select_{false};
+    bool reorder_enabled_{false};
     uint64_t selected_id_{0};
     uint64_t anchor_id_{0};
     std::vector<uint64_t> selected_ids_;
@@ -572,6 +580,14 @@ private:
     bool drag_candidate_{false};
     bool marquee_selecting_{false};
     bool marquee_additive_{false};
+    bool reorder_candidate_{false};
+    bool reorder_dragging_{false};
+    uint64_t reorder_pending_collapse_id_{0};
+    size_t reorder_insert_idx_{0};
+    size_t reorder_bar_row_{0};
+    size_t reorder_bar_col_{0};
+    std::vector<uint64_t> reorder_moved_ids_;
+    std::unordered_set<uint64_t> reorder_moved_set_;
     Vec2F drag_start_pos_{};
     Vec2F drag_start_content_{};
     Vec2F drag_end_content_{};
