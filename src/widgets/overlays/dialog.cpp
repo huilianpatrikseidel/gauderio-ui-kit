@@ -100,20 +100,44 @@ RectF Dialog::cancelButtonRect(RectF box) const noexcept {
 void Dialog::applyStyleToYoga() {
     if (body_host_) {
         const bool has_btns = !confirm_label_.empty() || !cancel_label_.empty();
-        const float eff_dh = (dialog_h_ > 0.0f) ? dialog_h_ : std::max(220.0f, computeAutoHeight());
-        const RectF box = !bounds_.empty() ? dialogRect() : RectF{0.0f, 0.0f, dialog_w_, eff_dh};
-        const float body_w = std::max(60.0f, box.w - 36.0f);
-        const float body_h = std::max(20.0f, box.h - 48.0f - (has_btns ? 62.0f : 18.0f));
+        const float footer_pad = has_btns ? 62.0f : 18.0f;
+        const float win_max_w = (parent_ && parent_->bounds().w > 40.0f)
+            ? std::max(120.0f, parent_->bounds().w - 40.0f)
+            : dialog_w_;
+        const float win_max_h = (parent_ && parent_->bounds().h > 40.0f)
+            ? std::max(120.0f, parent_->bounds().h - 40.0f)
+            : 720.0f;
+        const float dw = std::min(dialog_w_, win_max_w);
+        const float body_w = std::max(60.0f, dw - 36.0f);
+
         body_host_->style().position_absolute = true;
         body_host_->style().pos_left = 0.0f;
         body_host_->style().pos_top = 0.0f;
         body_host_->style().width = body_w;
-        body_host_->style().height = body_h;
-        body_host_->style().max_height = body_h;
-        for (auto& c : body_host_->children()) {
-            if (c) {
-                c->style().min_height = 0.0f;
-                c->style().max_height = body_h;
+
+        if (dialog_h_ > 0.0f) {
+            const float eff_dh = std::min(dialog_h_, win_max_h);
+            const float body_h = std::max(20.0f, eff_dh - 48.0f - footer_pad);
+            body_host_->style().height = body_h;
+            body_host_->style().max_height = body_h;
+            for (auto& c : body_host_->children()) {
+                if (c) {
+                    c->style().min_height = 0.0f;
+                    c->style().max_height = body_h;
+                }
+            }
+        } else {
+            // Auto-height mode: let Yoga measure child bounds on frame 0 without clamping to 110px.
+            const float max_body_h = std::max(20.0f, win_max_h - 48.0f - footer_pad);
+            body_host_->style().height = -1.0f;
+            body_host_->style().max_height = max_body_h;
+            for (auto& c : body_host_->children()) {
+                if (c) {
+                    c->style().min_height = 0.0f;
+                    if (c->style().max_height <= 0.0f || c->style().max_height > max_body_h) {
+                        c->style().max_height = max_body_h;
+                    }
+                }
             }
         }
     }
@@ -201,12 +225,13 @@ void Dialog::onRender(DrawList& dl, const ThemeTokens& theme) {
     dl.drawText({box.x + 18.0f, box.y + 14.0f, box.w - 36.0f, 24.0f}, title_,
                 theme.color.accent.text_on_surface, theme.typography.size_md, FontFamilyKind::UiSans, 600);
     if (!body_.empty()) {
+        const bool has_btns = !confirm_label_.empty() || !cancel_label_.empty();
         const float avail_w = std::max(40.0f, box.w - 36.0f);
         const auto lines = wrapTextLines(ctx_, body_, avail_w, true, FontFamilyKind::UiSans,
                                          theme.typography.size_sm, 400);
         float y = box.y + 46.0f;
         for (const auto& line : lines) {
-            if (y > box.bottom() - 52.0f) break;
+            if (y > box.bottom() - (has_btns ? 64.0f : 20.0f)) break;
             if (!line.empty()) {
                 dl.drawText({box.x + 18.0f, y, avail_w, 18.0f}, line,
                             theme.color.text.secondary, theme.typography.size_sm,
@@ -224,11 +249,10 @@ void Dialog::onRenderOverlay(DrawList& dl, const ThemeTokens& theme) {
     const RectF can_r = cancelButtonRect(box);
     const RectF ok_r = confirmButtonRect(box);
     if (!can_r.empty() || !ok_r.empty()) {
-        const float footer_h = 56.0f;
-        const RectF footer{box.x + 1.0f, box.bottom() - footer_h, std::max(10.0f, box.w - 2.0f), footer_h - 1.0f};
-        dl.drawRoundedRect(footer, CornerRadii::bottom(std::max(0.0f, theme.radius.lg - 1.0f)),
-                           theme.color.bg.surface_elevated);
-        dl.drawLine({footer.x, footer.y}, {footer.right(), footer.y},
+        const float footer_y = box.bottom() - 56.0f;
+        // Draw only the hairline divider over the unified card backing (never repaint surface_elevated
+        // here, which otherwise double-composites the bottom 56px strip during open/close fades).
+        dl.drawLine({box.x + 1.0f, footer_y}, {box.right() - 1.0f, footer_y},
                     1.0f, theme.color.border.subtle);
     }
 

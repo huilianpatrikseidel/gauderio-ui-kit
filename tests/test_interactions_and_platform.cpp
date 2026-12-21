@@ -849,6 +849,161 @@ TEST_CASE("Dialog mounted in a real Window centers cleanly and lays out bodyHost
     CHECK(app.computePowerState() == guik::LoopPowerState::Sleeping);
 }
 
+TEST_CASE("Auto-height Dialog with AppearanceSettings measures full height on first open without split frame", "[widgets][dialog][layout]") {
+    guik::ApplicationContext app({.initial_theme = guik::ThemePreset::DarkStudio, .headless = true});
+    auto offscreen = std::make_unique<guik::OffscreenSdfRenderer>();
+    auto* off_ptr = offscreen.get();
+    app.setRenderer(std::move(offscreen));
+
+    auto* win = app.windows().createWindow({
+        .title = "settings first open test",
+        .size = {1200, 800},
+        .chrome_mode = guik::WindowChromeMode::CustomStandard,
+        .headless_offscreen = true,
+    });
+    auto* dlg = win->rootWidget()->emplaceChild<guik::Dialog>("Settings", &app);
+    dlg->setDialogWidth(560.0f);
+    dlg->setButtons("Done");
+    auto* app_sec = dlg->bodyHost()->emplaceChild<guik::AppearanceSettingsSection>(&app);
+    auto* lbl = dlg->bodyHost()->emplaceChild<guik::Label>("Language", &app);
+    auto* drop = dlg->bodyHost()->emplaceChild<guik::DropdownList>(&app);
+    drop->setOptions({"System", "English", "Portugues"});
+    drop->style().height = 32.0f;
+    auto* chk = dlg->bodyHost()->emplaceChild<guik::Checkbox>("QuickTime UTC", &app);
+    chk->style().height = 24.0f;
+
+    // Frame 0 on very first open must already measure full height without clamping bodyHost to 110px!
+    dlg->open();
+    win->renderFrame(*off_ptr, app.tokens());
+    const float first_frame_dialog_h = dlg->dialogRect().h;
+    const float first_frame_body_h = dlg->bodyHost()->bounds().h;
+    CHECK(app_sec->bounds().h >= 60.0f);
+    CHECK(lbl->bounds().h >= 14.0f);
+    CHECK(first_frame_body_h > 140.0f);
+    CHECK(chk->bounds().bottom() <= dlg->bodyHost()->bounds().bottom() + 1.0f);
+
+    // Frame 1 & second open must agree with Frame 0 (zero bipartite jump!)
+    win->renderFrame(*off_ptr, app.tokens());
+    CHECK(dlg->dialogRect().h == Catch::Approx(first_frame_dialog_h).margin(1.0f));
+
+    // Verify open/close animation timing matches AboutDialog and card background has NO bipartite footer seam!
+    auto* about = win->rootWidget()->emplaceChild<guik::AboutDialog>(&app);
+    dlg->close();
+    for (int i = 0; i < 20; ++i) app.pumpOnce(16.0f);
+    app.theme().setPreset(guik::ThemePreset::LightDaylight, false);
+    win->renderFrame(*off_ptr, app.tokens());
+
+    dlg->open();
+    about->open();
+    for (int f = 0; f < 2; ++f) app.pumpOnce(16.0f);
+    CHECK(dlg->animProgress() == Catch::Approx(about->animProgress()).margin(1e-4f));
+
+    // Render Dialog alone mid-fade (~32ms) in Light theme and check body vs footer empty background parity
+    about->close();
+    for (int i = 0; i < 20; ++i) app.pumpOnce(16.0f);
+    dlg->close();
+    for (int i = 0; i < 20; ++i) app.pumpOnce(16.0f);
+    dlg->open();
+    for (int f = 0; f < 2; ++f) app.pumpOnce(16.0f);
+    win->renderFrame(*off_ptr, app.tokens());
+
+    const auto box = dlg->dialogRect();
+    const int sample_x = static_cast<int>(box.x + 28.0f);
+    const int body_bg_y = static_cast<int>(box.bottom() - 72.0f);
+    const int footer_bg_y = static_cast<int>(box.bottom() - 28.0f);
+    int32_t sw = 0, sh = 0;
+    const auto* buf = off_ptr->surfacePixels(win->renderSurface(), sw, sh);
+    REQUIRE(buf != nullptr);
+    REQUIRE(sample_x >= 0);
+    REQUIRE(sample_x < sw);
+    REQUIRE(footer_bg_y < sh);
+    const uint8_t* px = buf->data();
+    const size_t body_idx = (static_cast<size_t>(body_bg_y) * static_cast<size_t>(sw) + sample_x) * 4u;
+    const size_t foot_idx = (static_cast<size_t>(footer_bg_y) * static_cast<size_t>(sw) + sample_x) * 4u;
+    // Both body and footer share the single unified surface_elevated card (never double-painted!)
+    CHECK(std::abs(static_cast<int>(px[body_idx + 0]) - static_cast<int>(px[foot_idx + 0])) <= 2);
+    CHECK(std::abs(static_cast<int>(px[body_idx + 1]) - static_cast<int>(px[foot_idx + 1])) <= 2);
+    CHECK(std::abs(static_cast<int>(px[body_idx + 2]) - static_cast<int>(px[foot_idx + 2])) <= 2);
+}
+
+TEST_CASE("ThumbnailGrid hybrid mode separates empty-space marquee from thumbnail drag-reorder", "[widgets][grid][reorder]") {
+    guik::ApplicationContext app({.initial_theme = guik::ThemePreset::DarkStudio, .headless = true});
+    auto offscreen = std::make_unique<guik::OffscreenSdfRenderer>();
+    auto* off_ptr = offscreen.get();
+    app.setRenderer(std::move(offscreen));
+
+    auto* win = app.windows().createWindow({
+        .title = "grid reorder test",
+        .size = {800, 500},
+        .chrome_mode = guik::WindowChromeMode::CustomStandard,
+        .headless_offscreen = true,
+    });
+    auto* grid = win->contentHost()->emplaceChild<guik::ThumbnailGrid>(&app);
+    grid->style().flex_grow = 1.0f;
+    grid->setMultiSelectEnabled(true);
+    grid->setReorderEnabled(true);
+    grid->setCellSize(120.0f, 120.0f);
+    std::vector<guik::ThumbnailItem> grid_items;
+    for (uint64_t id = 1; id <= 4; ++id) {
+        guik::ThumbnailItem it;
+        it.id = id;
+        it.filename = std::string(1, static_cast<char>('A' + id - 1)) + ".jpg";
+        grid_items.push_back(std::move(it));
+    }
+    grid->setItems(std::move(grid_items));
+    win->renderFrame(*off_ptr, app.tokens());
+    REQUIRE(grid->bounds().h >= 300.0f);
+
+    std::vector<uint64_t> last_moved;
+    size_t last_insert = 999;
+    int reorder_count = 0;
+    grid->onItemsReordered.connect([&](const std::vector<uint64_t>& ids, size_t idx) {
+        last_moved = ids;
+        last_insert = idx;
+        ++reorder_count;
+    });
+
+    auto sendMouse = [&](guik::PointerEventKind kind, guik::Vec2F pos) {
+        guik::PointerEvent ev{};
+        ev.kind = kind;
+        ev.button = guik::PointerButton::Left;
+        ev.pos = pos;
+        grid->onPointerEvent(ev);
+    };
+
+    // 1. Drag from empty margin below row -> marquee select, zero reorder
+    const float empty_y = grid->bounds().y + 180.0f;
+    sendMouse(guik::PointerEventKind::Down, {grid->bounds().x + 40.0f, empty_y});
+    sendMouse(guik::PointerEventKind::Move, {grid->bounds().x + 200.0f, grid->bounds().y + 80.0f});
+    sendMouse(guik::PointerEventKind::Up, {grid->bounds().x + 200.0f, grid->bounds().y + 80.0f});
+    CHECK(reorder_count == 0);
+    CHECK(grid->selectedIds().size() >= 2);
+
+    // 2. Drag from already-selected tile 0 (with {1, 2} selected) past tile 2 -> moves {1, 2} together!
+    const guik::Vec2F tile0{grid->bounds().x + 60.0f, grid->bounds().y + 60.0f};
+    const guik::Vec2F past_tile2{grid->bounds().x + 8.0f + 3.0f * 128.0f - 10.0f, grid->bounds().y + 60.0f};
+    sendMouse(guik::PointerEventKind::Down, tile0);
+    sendMouse(guik::PointerEventKind::Move, past_tile2);
+    sendMouse(guik::PointerEventKind::Up, past_tile2);
+    CHECK(reorder_count == 1);
+    CHECK(last_moved == std::vector<uint64_t>({1, 2}));
+    CHECK(last_insert == 3);
+
+    // 3. Click on tile {1} without dragging collapses multi-selection to {1}; dragging tile {4} to slot 0 moves only {4}
+    sendMouse(guik::PointerEventKind::Down, {grid->bounds().x + 8.0f + 1.0f * 128.0f + 60.0f, grid->bounds().y + 60.0f});
+    sendMouse(guik::PointerEventKind::Up, {grid->bounds().x + 8.0f + 1.0f * 128.0f + 60.0f, grid->bounds().y + 60.0f});
+    CHECK(grid->selectedIds() == std::vector<uint64_t>{1});
+
+    const guik::Vec2F tile_last{grid->bounds().x + 8.0f + 3.0f * 128.0f + 60.0f, grid->bounds().y + 60.0f};
+    const guik::Vec2F slot0{grid->bounds().x + 12.0f, grid->bounds().y + 60.0f};
+    sendMouse(guik::PointerEventKind::Down, tile_last);
+    sendMouse(guik::PointerEventKind::Move, slot0);
+    sendMouse(guik::PointerEventKind::Up, slot0);
+    CHECK(reorder_count == 2);
+    CHECK(last_moved == std::vector<uint64_t>{4});
+    CHECK(last_insert == 0);
+}
+
 TEST_CASE("ThumbnailGrid Filmstrip mode virtualizes horizontally, scrolls by wheel, and supports multi-select; DropdownMenu anchors cleanly", "[widgets][filmstrip][menu]") {
     guik::ApplicationContext app({.initial_theme = guik::ThemePreset::DarkStudio, .headless = true});
     auto offscreen = std::make_unique<guik::OffscreenSdfRenderer>();
