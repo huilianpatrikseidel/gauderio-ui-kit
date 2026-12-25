@@ -135,6 +135,7 @@ std::vector<AboutThirdPartyEntry> AboutDialog::frameworkCredits() {
 }
 
 void AboutDialog::setInfo(AboutDialogDesc desc) {
+    desc.app_name = toLowerBrandUtf8(desc.app_name);
     desc_ = std::move(desc);
     scroll_y_ = 0.0f;
     content_h_cache_ = 0.0f;
@@ -409,7 +410,7 @@ void AboutDialog::onRender(DrawList& dl, const ThemeTokens& theme) {
         measureLayoutTextWidth(ctx_, desc_.version_text, FontFamilyKind::DisplayMono,
                                12.5f, theme.typography.weight_semibold) + 4.0f);
     const float title_w = std::max(80.0f, hero_r.w - 48.0f - (ver_w > 0.0f ? ver_w + 16.0f : 0.0f));
-    dl.drawText({hero_r.x + 24.0f, hero_r.y + 18.0f, title_w, 32.0f}, desc_.app_name,
+    dl.drawText({hero_r.x + 24.0f, hero_r.y + 18.0f, title_w, 32.0f}, toLowerBrandUtf8(desc_.app_name),
                 fade(theme.color.text.primary), 23.0f, FontFamilyKind::UiSans,
                 theme.typography.weight_semibold, TextAlignH::Left, TextAlignV::Middle);
     if (!desc_.version_text.empty()) {

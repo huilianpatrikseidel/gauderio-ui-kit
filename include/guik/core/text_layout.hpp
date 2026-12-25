@@ -23,6 +23,9 @@ class DrawList;
 [[nodiscard]] size_t utf8PrevCharBoundary(std::string_view s, size_t pos) noexcept;
 [[nodiscard]] size_t utf8NextCharBoundary(std::string_view s, size_t pos) noexcept;
 
+/// Converts product/brand wordmarks to UTF-8 lowercase (ASCII A-Z plus Latin-1 accented capitals).
+[[nodiscard]] std::string toLowerBrandUtf8(std::string_view text);
+
 [[nodiscard]] std::string elideLayoutTextTail(ApplicationContext* ctx,
                                               std::string_view text,
                                               float max_w,

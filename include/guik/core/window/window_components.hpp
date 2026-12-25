@@ -135,7 +135,7 @@ class TitleBar : public Widget {
 public:
     explicit TitleBar(ApplicationContext* ctx = nullptr, bool compact_dialog = false);
 
-    void setTitle(std::string lowercase_title) { title_ = std::move(lowercase_title); markVisualDirty(); }
+    void setTitle(std::string lowercase_title);
     [[nodiscard]] const std::string& title() const noexcept { return title_; }
     void setBrandClickable(bool clickable) noexcept { brand_clickable_ = clickable; markVisualDirty(); }
     [[nodiscard]] bool brandClickable() const noexcept { return brand_clickable_; }

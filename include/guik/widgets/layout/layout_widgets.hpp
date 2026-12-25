@@ -16,6 +16,7 @@
 namespace gauderio::ui {
 
 class OffscreenSdfRenderer;
+class Icon;
 
 // 1. Container (Corner radius comes strictly from internal GUIK ShapeRadius tokens)
 enum class ContainerVariant : uint8_t { Transparent = 0, Surface, Elevated, Subtle };
@@ -163,6 +164,76 @@ public:
 private:
     std::string title_;
     std::optional<CardBorderStyle> border_override_;
+};
+
+// 5b. EmptyState (Canonical Centered Welcome / Drop-Zone Surface Card across Gauderio Suite Apps!)
+struct EmptyStateAction {
+    std::string id;
+    std::string label;
+    ButtonVariant variant{ButtonVariant::Outline};
+    std::string leading_icon{};
+    float min_width{0.0f};
+    std::function<void()> on_click{};
+};
+
+struct EmptyStateRecentItem {
+    std::string id;
+    std::string label;
+    std::string tooltip{};
+    std::string leading_icon{"folder"};
+    std::function<void()> on_click{};
+};
+
+class EmptyState : public Container {
+public:
+    explicit EmptyState(ApplicationContext* ctx = nullptr);
+
+    void setIcon(std::string icon_name, float size_dp = 42.0f);
+    void setTitle(std::string title);
+    [[nodiscard]] const std::string& title() const noexcept;
+    void setDescription(std::string description);
+    [[nodiscard]] const std::string& description() const noexcept;
+    void setCardWidth(float width_dp);
+    [[nodiscard]] float cardWidth() const noexcept { return card_width_; }
+
+    void setActions(std::vector<EmptyStateAction> actions);
+    [[nodiscard]] size_t actionCount() const noexcept { return action_buttons_.size(); }
+    [[nodiscard]] Button* actionButton(size_t index) const noexcept;
+
+    void setRecentSection(std::string heading,
+                          std::vector<EmptyStateRecentItem> items,
+                          std::string empty_placeholder = {});
+    void clearRecentSection();
+
+    [[nodiscard]] Container* card() const noexcept { return card_; }
+
+    Signal<std::string_view> onActionTriggered;
+    Signal<size_t, std::string_view> onRecentItemClicked;
+
+private:
+    [[nodiscard]] float innerContentWidth() const noexcept;
+    void syncWidths();
+    void syncAccentTint();
+    void rebuildActions();
+    void rebuildRecent();
+
+    float card_width_{540.0f};
+    Container* card_{nullptr};
+    Icon* icon_{nullptr};
+    Label* title_lbl_{nullptr};
+    Label* desc_lbl_{nullptr};
+    Widget* actions_row_{nullptr};
+    Widget* recent_host_{nullptr};
+
+    std::vector<EmptyStateAction> actions_;
+    std::vector<Button*> action_buttons_;
+
+    bool has_recent_section_{false};
+    std::string recent_heading_;
+    std::vector<EmptyStateRecentItem> recent_items_;
+    std::string recent_empty_placeholder_;
+
+    ScopedConnection theme_conn_;
 };
 
 // 6. Accordion

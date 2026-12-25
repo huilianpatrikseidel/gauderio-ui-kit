@@ -45,6 +45,11 @@ TitleBar::TitleBar(ApplicationContext* ctx, bool compact_dialog)
     }
 }
 
+void TitleBar::setTitle(std::string lowercase_title) {
+    title_ = compact_ ? std::move(lowercase_title) : toLowerBrandUtf8(lowercase_title);
+    markVisualDirty();
+}
+
 float TitleBar::brandEndX() const noexcept {
     const float font_sz = compact_ ? 14.0f : 15.5f;
     float tw = static_cast<float>(title_.size()) * (font_sz * 0.56f);

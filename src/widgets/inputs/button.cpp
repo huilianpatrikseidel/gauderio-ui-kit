@@ -50,8 +50,14 @@ void Button::applyStyleToYoga() {
     const float desired_w = std::ceil(text_w + icon_w + 22.0f);
     const bool inRow = parent_ && (parent_->style().direction == FlexDirection::Row ||
                                   parent_->style().direction == FlexDirection::RowReverse);
+    const bool nonStretchCol = parent_ &&
+        (parent_->style().direction == FlexDirection::Column ||
+         parent_->style().direction == FlexDirection::ColumnReverse) &&
+        parent_->style().align_items != AlignItems::Stretch;
     if (inRow) {
         YGNodeStyleSetFlexBasis(yg_node_, std::max(style_.min_width, desired_w));
+    } else if (nonStretchCol) {
+        YGNodeStyleSetWidth(yg_node_, std::max(style_.min_width, desired_w));
     }
     YGNodeStyleSetMinWidth(yg_node_, std::min(std::max(style_.min_width, desired_w), 96.0f));
 }

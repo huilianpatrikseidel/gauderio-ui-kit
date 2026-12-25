@@ -133,13 +133,20 @@ void Label::applyStyleToYoga() {
     resolveTypography(eff_size, eff_weight, eff_fam, nullptr, nullptr);
 
     const float w = std::ceil(measureLayoutTextWidth(ctx_, text_, eff_fam, eff_size, eff_weight)) + 4.0f;
-    if (style_.height < 0.0f && eff_size > 15.0f) {
+    const bool default_single_line_h = std::abs(style_.height - 20.0f) < 1e-4f;
+    if ((style_.height < 0.0f || default_single_line_h) && eff_size > 14.5f) {
         YGNodeStyleSetHeight(yg_node_, std::ceil(eff_size * 1.4f));
     }
     const bool inRow = parent_ && (parent_->style().direction == FlexDirection::Row ||
                                   parent_->style().direction == FlexDirection::RowReverse);
+    const bool nonStretchCol = parent_ &&
+        (parent_->style().direction == FlexDirection::Column ||
+         parent_->style().direction == FlexDirection::ColumnReverse) &&
+        parent_->style().align_items != AlignItems::Stretch;
     if (inRow) {
         YGNodeStyleSetFlexBasis(yg_node_, w);
+    } else if (nonStretchCol) {
+        YGNodeStyleSetWidth(yg_node_, w);
     }
 }
 

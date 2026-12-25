@@ -39,6 +39,37 @@ size_t utf8NextCharBoundary(std::string_view s, size_t pos) noexcept {
     return p;
 }
 
+std::string toLowerBrandUtf8(std::string_view text) {
+    std::string out;
+    out.reserve(text.size());
+    for (size_t i = 0; i < text.size(); ++i) {
+        const uint8_t b0 = static_cast<uint8_t>(text[i]);
+        if (b0 >= 'A' && b0 <= 'Z') {
+            out.push_back(static_cast<char>(b0 + ('a' - 'A')));
+            continue;
+        }
+        // UTF-8 Latin-1 Supplement uppercase: U+00C0..U+00D6 and U+00D8..U+00DE (0xC3 0x80..0x9E except 0x97 '×')
+        if (b0 == 0xC3u && i + 1 < text.size()) {
+            const uint8_t b1 = static_cast<uint8_t>(text[i + 1]);
+            if ((b1 >= 0x80u && b1 <= 0x96u) || (b1 >= 0x98u && b1 <= 0x9Eu)) {
+                out.push_back(static_cast<char>(0xC3u));
+                out.push_back(static_cast<char>(b1 + 0x20u));
+                ++i;
+                continue;
+            }
+        }
+        // UTF-8 U+0178 ('Ÿ' = 0xC5 0xB8) -> U+00FF ('ÿ' = 0xC3 0xBF)
+        if (b0 == 0xC5u && i + 1 < text.size() && static_cast<uint8_t>(text[i + 1]) == 0xB8u) {
+            out.push_back(static_cast<char>(0xC3u));
+            out.push_back(static_cast<char>(0xBFu));
+            ++i;
+            continue;
+        }
+        out.push_back(static_cast<char>(b0));
+    }
+    return out;
+}
+
 std::string elideLayoutTextTail(ApplicationContext* ctx,
                                 std::string_view text,
                                 float max_w,

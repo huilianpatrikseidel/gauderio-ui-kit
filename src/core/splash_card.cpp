@@ -1,5 +1,6 @@
 #include "guik/core/splash_card.hpp"
 #include "guik/core/irenderer.hpp"
+#include "guik/core/text_layout.hpp"
 
 #include <algorithm>
 
@@ -32,7 +33,7 @@ void drawSplashCardFrame(DrawList& dl,
                                     fade(theme.color.accent.primary.withAlpha(0.90f)), 0.0f, 2.0f);
 
     const float band_y = card.bottom() - desc.band_height;
-    dl.drawText({card.x + 30.0f, band_y - 112.0f, card.w - 60.0f, 36.0f}, std::string(desc.app_name),
+    dl.drawText({card.x + 30.0f, band_y - 112.0f, card.w - 60.0f, 36.0f}, toLowerBrandUtf8(desc.app_name),
                 fade(theme.color.accent.text_on_surface), 29.0f, FontFamilyKind::UiSans,
                 theme.typography.weight_semibold, TextAlignH::Left, TextAlignV::Middle);
     if (!desc.subtitle.empty()) {

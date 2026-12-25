@@ -417,3 +417,73 @@ TEST_CASE("CodeEditor supports scrolling and case-insensitive XML search", "[wid
     editor.onRender(dl, app.tokens());
     CHECK_FALSE(dl.commands().empty());
 }
+
+TEST_CASE("TitleBar/AboutDialog enforce lowercase brand wordmarks, Label centers in Column, and EmptyState lays out cleanly",
+          "[widgets][titlebar][emptystate][layout]") {
+    CHECK(guik::toLowerBrandUtf8("Open Music Catalog") == "open music catalog");
+    CHECK(guik::toLowerBrandUtf8("EXIF GUI Editor — Áudio & Edição") == "exif gui editor — áudio & edição");
+
+    guik::ApplicationContext app({
+        .initial_theme = guik::ThemePreset::DarkStudio,
+        .accent_color = guik::Color::fromHex("#E11D48"),
+        .headless = true,
+    });
+    auto offscreen = std::make_unique<guik::OffscreenSdfRenderer>();
+    auto* off_ptr = offscreen.get();
+    app.setRenderer(std::move(offscreen));
+
+    auto* win = app.windows().createWindow({
+        .title = "Open Music Catalog",
+        .size = {1280, 800},
+        .chrome_mode = guik::WindowChromeMode::CustomStandard,
+        .headless_offscreen = true,
+    });
+    REQUIRE(win->titleBar() != nullptr);
+    CHECK(win->titleBar()->title() == "open music catalog");
+
+    // Compact dialog TitleBar preserves human-readable dialog title casing
+    guik::TitleBar compact_tb(&app, /*compact_dialog=*/true);
+    compact_tb.setTitle("Library Settings");
+    CHECK(compact_tb.title() == "Library Settings");
+
+    // Label inside a Column with AlignItems::Center measures intrinsic width and centers properly
+    auto* host = win->contentHost();
+    host->style().direction = guik::FlexDirection::Column;
+    host->style().flex_grow = 1.0f;
+
+    auto* centered_col = host->emplaceChild<guik::Container>(&app);
+    centered_col->style().direction = guik::FlexDirection::Column;
+    centered_col->style().align_items = guik::AlignItems::Center;
+    centered_col->style().width = 600.0f;
+    auto* auto_lbl = centered_col->emplaceChild<guik::Label>("Centered Title Text", &app);
+    auto_lbl->setFontSize(24.0f);
+
+    int triggered = 0;
+    size_t recent_clicked = 99;
+    auto* empty = host->emplaceChild<guik::EmptyState>(&app);
+    empty->setIcon("library", 42.0f);
+    empty->setTitle("Open or create a library");
+    empty->setDescription("Local-first sheet music catalog for physical & digital libraries.");
+    empty->setActions({
+        {"new", "Create New Library...", guik::ButtonVariant::Primary, "plus", 0.0f, [&]() { ++triggered; }},
+        {"open", "Open Library...", guik::ButtonVariant::Outline, "folder_open", 0.0f, [&]() { triggered += 10; }},
+    });
+    empty->setRecentSection("Recent Libraries",
+                            {{"lib1", "/music/symphony-library", "/music/symphony-library", "folder", [&]() { recent_clicked = 0; }}},
+                            "No recent libraries yet.");
+
+    win->renderFrame(*off_ptr, app.tokens());
+
+    CHECK(auto_lbl->bounds().w > 80.0f);
+    CHECK(auto_lbl->bounds().h >= 30.0f);
+    CHECK(std::abs(auto_lbl->bounds().center().x - centered_col->bounds().center().x) < 2.0f);
+
+    REQUIRE(empty->card() != nullptr);
+    CHECK(empty->card()->bounds().w == Catch::Approx(540.0f));
+    CHECK(std::abs(empty->card()->bounds().center().x - empty->bounds().center().x) < 2.0f);
+    REQUIRE(empty->actionCount() == 2);
+    CHECK(empty->actionButton(0)->bounds().w >= 160.0f);
+    empty->actionButton(0)->onClick.emit();
+    CHECK(triggered == 1);
+    (void)recent_clicked;
+}
