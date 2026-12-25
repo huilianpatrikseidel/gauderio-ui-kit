@@ -304,6 +304,8 @@ protected:
     EventRouter router_;
     DrawList draw_list_;
     FrameStats last_stats_{};
+    Vec2I last_layout_size_{-1, -1};
+    TextDirection last_layout_dir_{TextDirection::LTR};
 
     Vec2F hover_tip_pos_{};
     std::string hover_tip_text_;

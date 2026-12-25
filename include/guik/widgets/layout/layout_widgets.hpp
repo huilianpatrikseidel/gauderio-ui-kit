@@ -553,7 +553,10 @@ protected:
     void onPrimaryRowChanged(RowId id, int64_t idx) override;
 
 private:
+    void rebuildVisibleIndices();
+
     std::vector<TreeNode> nodes_;
+    std::vector<size_t> visible_indices_;
 };
 
 // 25. ThumbnailGrid (2D O(visible) Virtualized Grid for Exif GUI Editor!)
@@ -639,6 +642,7 @@ private:
     void applySelectionState(std::vector<uint64_t> ids, uint64_t primary_id, bool emit_signal);
 
     std::vector<ThumbnailItem> items_;
+    std::unordered_map<uint64_t, size_t> id_to_index_;
     ThumbnailLayoutMode layout_mode_{ThumbnailLayoutMode::Grid};
     bool enabled_{true};
     bool multi_select_{false};

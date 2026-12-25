@@ -5,11 +5,11 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
-#include <memory>
 #include <mutex>
 #include <queue>
 #include <string>
 #include <thread>
+#include <unordered_map>
 #include <vector>
 
 #include "guik/core/signal.hpp"
@@ -164,8 +164,10 @@ private:
     std::condition_variable cv_;
     std::priority_queue<QueuedTask> pending_;
     std::vector<TaskSnapshot> snapshots_;
+    std::unordered_map<uint64_t, size_t> snapshot_index_;
     std::vector<std::thread> workers_;
     std::shared_ptr<std::atomic<size_t>> active_count_{std::make_shared<std::atomic<size_t>>(0)};
+    std::shared_ptr<std::atomic<bool>> alive_{std::make_shared<std::atomic<bool>>(true)};
     uint64_t next_id_{0};
     bool stopping_{false};
 };

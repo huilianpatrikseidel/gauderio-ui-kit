@@ -1,5 +1,6 @@
 #include "guik/platform/platform_info.hpp"
 
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -17,8 +18,10 @@
 #  include <shellapi.h>
 #elif defined(__APPLE__)
 #  include <CoreFoundation/CoreFoundation.h>
+#  include <sys/wait.h>
 #  include <unistd.h>
 #else
+#  include <sys/wait.h>
 #  include <unistd.h>
 #endif
 
@@ -49,8 +52,19 @@ bool Platform::systemPrefersDark() noexcept {
     }
     return dark;
 #else
+    using Clock = std::chrono::steady_clock;
+    static Clock::time_point s_last_query{};
+    static bool s_cached_dark = true;
+    const auto now = Clock::now();
+    if (s_last_query.time_since_epoch().count() != 0 &&
+        std::chrono::duration_cast<std::chrono::milliseconds>(now - s_last_query).count() < 2000) {
+        return s_cached_dark;
+    }
+    bool resolved = true;
     if (const char* gtk = std::getenv("GTK_THEME")) {
         if (std::strstr(gtk, ":dark") != nullptr || std::strstr(gtk, "-dark") != nullptr) {
+            s_cached_dark = true;
+            s_last_query = now;
             return true;
         }
     }
@@ -65,8 +79,16 @@ bool Platform::systemPrefersDark() noexcept {
         while (std::fgets(buf, sizeof(buf), fp)) out += buf;
         const int rc = ::pclose(fp);
         if (rc == 0 && !out.empty()) {
-            if (out.find("uint32 2") != std::string::npos) return false;
-            if (out.find("uint32 1") != std::string::npos) return true;
+            if (out.find("uint32 2") != std::string::npos) {
+                s_cached_dark = false;
+                s_last_query = now;
+                return false;
+            }
+            if (out.find("uint32 1") != std::string::npos) {
+                s_cached_dark = true;
+                s_last_query = now;
+                return true;
+            }
         }
     }
     if (FILE* fp = ::popen("gsettings get org.gnome.desktop.interface color-scheme 2>/dev/null", "r")) {
@@ -76,12 +98,15 @@ bool Platform::systemPrefersDark() noexcept {
         const int rc = ::pclose(fp);
         if (rc == 0 && !out.empty()) {
             if (out.find("prefer-light") != std::string::npos || out.find("default") != std::string::npos) {
-                return false;
+                resolved = false;
+            } else if (out.find("prefer-dark") != std::string::npos) {
+                resolved = true;
             }
-            if (out.find("prefer-dark") != std::string::npos) return true;
         }
     }
-    return true;
+    s_cached_dark = resolved;
+    s_last_query = now;
+    return resolved;
 #endif
 }
 
@@ -153,6 +178,26 @@ std::string Platform::tempDirectory() {
     return std::string(reinterpret_cast<const char*>(u8.data()), u8.size());
 }
 
+#if !defined(_WIN32)
+namespace {
+bool spawnDetachedNoZombie(const char* prog, const char* arg) {
+    const pid_t pid = fork();
+    if (pid < 0) return false;
+    if (pid == 0) {
+        const pid_t grandchild = fork();
+        if (grandchild == 0) {
+            execlp(prog, prog, arg, nullptr);
+            _exit(127);
+        }
+        _exit(grandchild >= 0 ? 0 : 127);
+    }
+    int status = 0;
+    (void)waitpid(pid, &status, 0);
+    return WIFEXITED(status) && WEXITSTATUS(status) == 0;
+}
+} // namespace
+#endif
+
 bool Platform::openUrl(std::string_view url) {
     if (url.empty()) return false;
     if (url.rfind("http://", 0) != 0 && url.rfind("https://", 0) != 0) return false;
@@ -161,20 +206,10 @@ bool Platform::openUrl(std::string_view url) {
     return reinterpret_cast<intptr_t>(ShellExecuteW(nullptr, L"open", wurl.c_str(), nullptr, nullptr, SW_SHOWNORMAL)) > 32;
 #elif defined(__APPLE__)
     const std::string s(url);
-    const pid_t pid = fork();
-    if (pid == 0) {
-        execlp("open", "open", s.c_str(), nullptr);
-        _exit(127);
-    }
-    return pid > 0;
+    return spawnDetachedNoZombie("open", s.c_str());
 #else
     const std::string s(url);
-    const pid_t pid = fork();
-    if (pid == 0) {
-        execlp("xdg-open", "xdg-open", s.c_str(), nullptr);
-        _exit(127);
-    }
-    return pid > 0;
+    return spawnDetachedNoZombie("xdg-open", s.c_str());
 #endif
 }
 
@@ -186,20 +221,11 @@ bool Platform::launchInstallerAndDetach(const std::string& path_utf8, const std:
     return reinterpret_cast<intptr_t>(ShellExecuteW(
         nullptr, L"open", wpath.c_str(), wargs.empty() ? nullptr : wargs.c_str(), nullptr, SW_SHOWNORMAL)) > 32;
 #elif defined(__APPLE__)
-    const pid_t pid = fork();
-    if (pid == 0) {
-        execlp("/usr/bin/open", "open", path_utf8.c_str(), nullptr);
-        _exit(127);
-    }
-    return pid > 0;
+    (void)args_utf8;
+    return spawnDetachedNoZombie("/usr/bin/open", path_utf8.c_str());
 #else
     (void)args_utf8;
-    const pid_t pid = fork();
-    if (pid == 0) {
-        execlp("xdg-open", "xdg-open", path_utf8.c_str(), nullptr);
-        _exit(127);
-    }
-    return pid > 0;
+    return spawnDetachedNoZombie("xdg-open", path_utf8.c_str());
 #endif
 }
 

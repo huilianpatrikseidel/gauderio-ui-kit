@@ -176,9 +176,13 @@ void Widget::applyStyleToYoga() {
     else YGNodeStyleSetHeightAuto(yg_node_);
 
     if (style_.min_width >= 0.0f) YGNodeStyleSetMinWidth(yg_node_, style_.min_width);
+    else YGNodeStyleSetMinWidth(yg_node_, YGUndefined);
     if (style_.min_height >= 0.0f) YGNodeStyleSetMinHeight(yg_node_, style_.min_height);
+    else YGNodeStyleSetMinHeight(yg_node_, YGUndefined);
     if (style_.max_width >= 0.0f) YGNodeStyleSetMaxWidth(yg_node_, style_.max_width);
+    else YGNodeStyleSetMaxWidth(yg_node_, YGUndefined);
     if (style_.max_height >= 0.0f) YGNodeStyleSetMaxHeight(yg_node_, style_.max_height);
+    else YGNodeStyleSetMaxHeight(yg_node_, YGUndefined);
 
     YGNodeStyleSetGap(yg_node_, YGGutterAll, style_.gap);
     YGNodeStyleSetPadding(yg_node_, YGEdgeTop, style_.padding.top);

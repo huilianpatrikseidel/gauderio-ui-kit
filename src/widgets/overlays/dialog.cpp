@@ -120,25 +120,11 @@ void Dialog::applyStyleToYoga() {
             const float body_h = std::max(20.0f, eff_dh - 48.0f - footer_pad);
             body_host_->style().height = body_h;
             body_host_->style().max_height = body_h;
-            for (auto& c : body_host_->children()) {
-                if (c) {
-                    c->style().min_height = 0.0f;
-                    c->style().max_height = body_h;
-                }
-            }
         } else {
-            // Auto-height mode: let Yoga measure child bounds on frame 0 without clamping to 110px.
+            // Auto-height mode: let Yoga measure child bounds on frame 0 without mutating child styles.
             const float max_body_h = std::max(20.0f, win_max_h - 48.0f - footer_pad);
             body_host_->style().height = -1.0f;
             body_host_->style().max_height = max_body_h;
-            for (auto& c : body_host_->children()) {
-                if (c) {
-                    c->style().min_height = 0.0f;
-                    if (c->style().max_height <= 0.0f || c->style().max_height > max_body_h) {
-                        c->style().max_height = max_body_h;
-                    }
-                }
-            }
         }
     }
     Overlay::applyStyleToYoga();
@@ -154,7 +140,7 @@ void Dialog::syncBoundsFromYoga(Vec2F parent_origin) {
 
 void Dialog::onKeyEvent(KeyEvent& ev) {
     if (!open_ || !ev.pressed) return;
-    if (ev.scancode == SDL_SCANCODE_ESCAPE && close_on_backdrop_) {
+    if (ev.scancode == SDL_SCANCODE_ESCAPE && close_on_escape_) {
         onConfirmed.emit(false);
         close();
         ev.consume();

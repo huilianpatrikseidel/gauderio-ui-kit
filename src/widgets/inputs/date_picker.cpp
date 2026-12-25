@@ -20,15 +20,31 @@ DatePicker::DatePicker(bool exif_mode, ApplicationContext* ctx) : Picker(ctx), e
 }
 
 bool DatePicker::validateExifDate(std::string_view s) noexcept {
-    if (s.size() < 10) return false;
+    if (s.size() != 10 && s.size() != 19) return false;
     auto isDigit = [](char c) { return c >= '0' && c <= '9'; };
     if (!isDigit(s[0]) || !isDigit(s[1]) || !isDigit(s[2]) || !isDigit(s[3]) || s[4] != ':' ||
         !isDigit(s[5]) || !isDigit(s[6]) || s[7] != ':' || !isDigit(s[8]) || !isDigit(s[9])) {
         return false;
     }
+    const int year  = (s[0] - '0') * 1000 + (s[1] - '0') * 100 + (s[2] - '0') * 10 + (s[3] - '0');
     const int month = (s[5] - '0') * 10 + (s[6] - '0');
     const int day   = (s[8] - '0') * 10 + (s[9] - '0');
-    return month >= 1 && month <= 12 && day >= 1 && day <= 31;
+    if (year < 1 || month < 1 || month > 12) return false;
+    const bool leap = (year % 4 == 0 && year % 100 != 0) || (year % 400 == 0);
+    constexpr int kDaysInMonth[12] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+    const int max_day = (month == 2 && leap) ? 29 : kDaysInMonth[month - 1];
+    if (day < 1 || day > max_day) return false;
+    if (s.size() == 19) {
+        if (s[10] != ' ' || !isDigit(s[11]) || !isDigit(s[12]) || s[13] != ':' ||
+            !isDigit(s[14]) || !isDigit(s[15]) || s[16] != ':' || !isDigit(s[17]) || !isDigit(s[18])) {
+            return false;
+        }
+        const int hh = (s[11] - '0') * 10 + (s[12] - '0');
+        const int mm = (s[14] - '0') * 10 + (s[15] - '0');
+        const int ss = (s[17] - '0') * 10 + (s[18] - '0');
+        if (hh > 23 || mm > 59 || ss > 59) return false;
+    }
+    return true;
 }
 
 void DatePicker::setDateString(std::string s) {

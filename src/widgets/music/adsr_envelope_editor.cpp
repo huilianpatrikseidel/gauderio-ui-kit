@@ -21,23 +21,38 @@ ADSREnvelopeEditor::ADSREnvelopeEditor(ApplicationContext* ctx) : InteractivePlo
     style().height = 136.0f;
 }
 
+namespace {
+struct AdsrGeometry {
+    Vec2F p0, p1, p2, p3, p4;
+};
+
+AdsrGeometry computeAdsrGeometry(const InteractivePlotCanvas& plot,
+                                 float attack, float decay, float sustain, float release) {
+    const float ax = 0.02f + attack;
+    const float dx = std::min(0.68f, ax + decay);
+    const float rx = std::min(0.98f, 0.70f + release);
+    const float sy = sustain * 0.90f;
+    return {
+        plot.dataToScreen({0.02, 0.04}),
+        plot.dataToScreen({ax, 0.90}),
+        plot.dataToScreen({dx, sy}),
+        plot.dataToScreen({0.70, sy}),
+        plot.dataToScreen({rx, 0.04}),
+    };
+}
+} // namespace
+
 void ADSREnvelopeEditor::onPointerEvent(PointerEvent& ev) {
     InteractivePlotCanvas::onPointerEvent(ev);
-    const float ax = 0.02f + attack_;
-    const float dx = std::min(0.68f, ax + decay_);
-    const float rx = std::min(0.98f, 0.70f + release_);
-    const Vec2F handles[3] = {
-        dataToScreen({ax, 0.94}),
-        dataToScreen({dx, sustain_}),
-        dataToScreen({rx, 0.04})
-    };
+    const AdsrGeometry geom = computeAdsrGeometry(*this, attack_, decay_, sustain_, release_);
+    const Vec2F handles[3] = {geom.p1, geom.p2, geom.p4};
 
     if (ev.kind == PointerEventKind::Down && ev.button == PointerButton::Left) {
         dragging_handle_ = hitHandlePoint(handles, 3, ev.pos, 196.0f);
         if (dragging_handle_ < 0) {
             // Clicking anywhere inside plot adjusts sustain quickly (preserves legacy test behavior!)
             const auto d = screenToData(ev.pos);
-            sustain_ = static_cast<float>(std::clamp(d.y, 0.0, 1.0));
+            sustain_ = static_cast<float>(std::clamp(d.y / 0.90, 0.0, 1.0));
             onEnvelopeChanged.emit(attack_, decay_, sustain_, release_);
             onEnvelopeCommitted.emit(attack_, decay_, sustain_, release_);
             markVisualDirty();
@@ -50,7 +65,7 @@ void ADSREnvelopeEditor::onPointerEvent(PointerEvent& ev) {
                 attack_ = static_cast<float>(std::clamp(d.x - 0.02, 0.005, 0.34));
             } else if (dragging_handle_ == 1) {
                 decay_ = static_cast<float>(std::clamp(d.x - (0.02 + attack_), 0.005, 0.66 - attack_));
-                sustain_ = static_cast<float>(std::clamp(d.y, 0.0, 1.0));
+                sustain_ = static_cast<float>(std::clamp(d.y / 0.90, 0.0, 1.0));
             } else if (dragging_handle_ == 2) {
                 release_ = static_cast<float>(std::clamp(d.x - 0.70, 0.005, 0.28));
             }
@@ -63,7 +78,7 @@ void ADSREnvelopeEditor::onPointerEvent(PointerEvent& ev) {
         if (hovered_handle_ != nxt) { hovered_handle_ = nxt; markVisualDirty(); }
     } else if (ev.kind == PointerEventKind::Leave) {
         if (hovered_handle_ != -1) { hovered_handle_ = -1; markVisualDirty(); }
-    } else if (ev.kind == PointerEventKind::Up && dragging_handle_ >= 0) {
+    } else if (ev.kind == PointerEventKind::Up && ev.button == PointerButton::Left && dragging_handle_ >= 0) {
         dragging_handle_ = -1;
         onEnvelopeCommitted.emit(attack_, decay_, sustain_, release_);
         markVisualDirty();
@@ -74,11 +89,12 @@ void ADSREnvelopeEditor::onPointerEvent(PointerEvent& ev) {
 void ADSREnvelopeEditor::onRender(DrawList& dl, const ThemeTokens& theme) {
     InteractivePlotCanvas::onRender(dl, theme);
     dl.pushClip(bounds_);
-    const Vec2F p0 = dataToScreen({0.02, 0.04});
-    const Vec2F p1 = dataToScreen({0.02 + attack_, 0.90});
-    const Vec2F p2 = dataToScreen({std::min(0.68, 0.02 + attack_ + decay_), sustain_ * 0.90});
-    const Vec2F p3 = dataToScreen({0.70, sustain_ * 0.90});
-    const Vec2F p4 = dataToScreen({std::min(0.98, 0.70 + release_), 0.04});
+    const AdsrGeometry geom = computeAdsrGeometry(*this, attack_, decay_, sustain_, release_);
+    const Vec2F p0 = geom.p0;
+    const Vec2F p1 = geom.p1;
+    const Vec2F p2 = geom.p2;
+    const Vec2F p3 = geom.p3;
+    const Vec2F p4 = geom.p4;
 
     auto drawCurvedSeg = [&](Vec2F a, Vec2F b, float curve) {
         if (std::abs(curve) < 1.0f) {

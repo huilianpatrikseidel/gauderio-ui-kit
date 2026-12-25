@@ -36,7 +36,7 @@ void Snackbar::onPointerEvent(PointerEvent& ev) {
         if (action_hovered_ != h) { action_hovered_ = h; markVisualDirty(); }
     } else if (ev.kind == PointerEventKind::Leave) {
         if (action_hovered_) { action_hovered_ = false; markVisualDirty(); }
-    } else if (ev.kind == PointerEventKind::Down && !action_label_.empty()) {
+    } else if (ev.kind == PointerEventKind::Down && ev.button == PointerButton::Left && !action_label_.empty()) {
         if (btn.contains(ev.pos)) { onActionClick.emit(); ev.consume(); }
     }
 }

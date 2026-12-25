@@ -66,16 +66,17 @@ RectF MessageDialog::secondaryButtonRect(RectF box) const noexcept {
 }
 
 void MessageDialog::triggerButton(MessageButton btn) {
+    const auto self = weakSelf();
     auto cb = std::move(one_shot_cb_);
     one_shot_cb_ = nullptr;
     close();
     if (cb) cb(btn);
-    onButtonClicked.emit(btn);
+    if (self.get()) onButtonClicked.emit(btn);
 }
 
 void MessageDialog::onKeyEvent(KeyEvent& ev) {
     if (!open_ || !ev.pressed) return;
-    if (ev.scancode == SDL_SCANCODE_ESCAPE && close_on_backdrop_) {
+    if (ev.scancode == SDL_SCANCODE_ESCAPE && close_on_escape_) {
         triggerButton(cancel_btn_ != MessageButton::None ? cancel_btn_ : MessageButton::Cancel);
         ev.consume();
         return;

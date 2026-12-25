@@ -19,6 +19,16 @@ using namespace detail;
 // 43-44: SideSheet & BottomSheet
 SideSheet::SideSheet(std::string title, ApplicationContext* ctx) : Overlay(ctx), title_(std::move(title)) {}
 
+void SideSheet::onPointerEvent(PointerEvent& ev) {
+    if (!open_) return;
+    const RectF s{bounds_.right() - sheet_w_, bounds_.y, sheet_w_, bounds_.h};
+    if (ev.kind == PointerEventKind::Down && s.contains(ev.pos)) {
+        ev.consume();
+        return;
+    }
+    Overlay::onPointerEvent(ev);
+}
+
 void SideSheet::onRender(DrawList& dl, const ThemeTokens& theme) {
     if (!open_) return;
     Overlay::onRender(dl, theme);

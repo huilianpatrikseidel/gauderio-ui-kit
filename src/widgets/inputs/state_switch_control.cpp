@@ -51,7 +51,8 @@ void StateSwitchControl::setChecked(bool v, bool emit_signal) {
 
 void StateSwitchControl::onPointerEvent(PointerEvent& ev) {
     InputControl::onPointerEvent(ev);
-    if (enabled_ && !read_only_ && ev.kind == PointerEventKind::Up && ev.button == PointerButton::Left) {
+    if (enabled_ && !read_only_ && ev.kind == PointerEventKind::Up &&
+        ev.button == PointerButton::Left && bounds_.contains(ev.pos)) {
         setChecked(!checked_, true);
         ev.consume();
     }

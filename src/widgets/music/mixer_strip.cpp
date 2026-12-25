@@ -125,6 +125,7 @@ void MixerStrip::onPointerEvent(PointerEvent& ev) {
             ev.consume();
             return;
         }
+        if (style_.padding.top < 46.0f) return;
         if (add_r.contains(ev.pos)) {
             onAddFxRequested.emit();
             ev.consume();

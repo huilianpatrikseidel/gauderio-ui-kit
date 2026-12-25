@@ -187,12 +187,19 @@ bool FontManager::initialize(std::string_view assets_dir) {
     shelf_x_ = 1;
     shelf_y_ = 1;
     shelf_h_ = 0;
+    dirty_y0_ = 0;
+    dirty_y1_ = kAtlasSize;
     atlas_version_ = 1;
+    if (!hb_buf_) hb_buf_ = hb_buffer_create();
     initialized_ = ok;
     return initialized_;
 }
 
 void FontManager::shutdown() {
+    if (hb_buf_) {
+        hb_buffer_destroy(hb_buf_);
+        hb_buf_ = nullptr;
+    }
     for (auto& f : faces_) {
         if (f.hb_font) { hb_font_destroy(f.hb_font); f.hb_font = nullptr; }
         if (f.ft_face) { FT_Done_Face(f.ft_face); f.ft_face = nullptr; }
@@ -234,7 +241,9 @@ ShapedRun FontManager::shapeText(std::string_view utf8, FontFamilyKind family,
     const int scale_26_6 = px * 64;
     hb_font_set_scale(slot.hb_font, scale_26_6, scale_26_6);
 
-    hb_buffer_t* buf = hb_buffer_create();
+    if (!hb_buf_) hb_buf_ = hb_buffer_create();
+    hb_buffer_t* buf = hb_buf_;
+    hb_buffer_reset(buf);
     hb_buffer_add_utf8(buf, utf8.data(), static_cast<int>(utf8.size()), 0, static_cast<int>(utf8.size()));
     hb_buffer_guess_segment_properties(buf);
     hb_shape(slot.hb_font, buf, nullptr, 0);
@@ -294,7 +303,6 @@ ShapedRun FontManager::shapeText(std::string_view utf8, FontFamilyKind family,
     run.ascent = static_cast<float>(slot.ft_face->size->metrics.ascender) / 64.0f;
     run.descent = static_cast<float>(-slot.ft_face->size->metrics.descender) / 64.0f;
     run.line_height = static_cast<float>(slot.ft_face->size->metrics.height) / 64.0f;
-    hb_buffer_destroy(buf);
     return run;
 }
 
@@ -345,6 +353,9 @@ const AtlasGlyph* FontManager::getOrRasterizeGlyphByFace(uint8_t face_idx, int32
                 shelf_x_ = 1;
                 shelf_y_ = 1;
                 shelf_h_ = 0;
+                dirty_y0_ = 0;
+                dirty_y1_ = kAtlasSize;
+                ++atlas_epoch_;
             }
             ag.atlas_x = shelf_x_;
             ag.atlas_y = shelf_y_;
@@ -353,6 +364,8 @@ const AtlasGlyph* FontManager::getOrRasterizeGlyphByFace(uint8_t face_idx, int32
                 uint8_t* dst = atlas_.data() + static_cast<size_t>(shelf_y_ + row) * kAtlasSize + shelf_x_;
                 std::memcpy(dst, src, static_cast<size_t>(gw));
             }
+            dirty_y0_ = std::min(dirty_y0_, shelf_y_);
+            dirty_y1_ = std::max(dirty_y1_, shelf_y_ + gh);
             shelf_x_ += gw + 2;
             shelf_h_ = std::max(shelf_h_, gh);
             ++atlas_version_;
@@ -397,6 +410,9 @@ const AtlasGlyph* FontManager::getOrRasterizeGlyphByFace(uint8_t face_idx, int32
             shelf_x_ = 1;
             shelf_y_ = 1;
             shelf_h_ = 0;
+            dirty_y0_ = 0;
+            dirty_y1_ = kAtlasSize;
+            ++atlas_epoch_;
         }
 
         ag.atlas_x = shelf_x_;
@@ -406,6 +422,8 @@ const AtlasGlyph* FontManager::getOrRasterizeGlyphByFace(uint8_t face_idx, int32
             uint8_t* dst = atlas_.data() + static_cast<size_t>(shelf_y_ + row) * kAtlasSize + shelf_x_;
             std::memcpy(dst, src, static_cast<size_t>(gw));
         }
+        dirty_y0_ = std::min(dirty_y0_, shelf_y_);
+        dirty_y1_ = std::max(dirty_y1_, shelf_y_ + gh);
         shelf_x_ += gw + 2;
         shelf_h_ = std::max(shelf_h_, gh);
         ++atlas_version_;

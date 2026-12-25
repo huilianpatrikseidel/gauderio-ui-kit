@@ -124,6 +124,8 @@ struct GpuSdfRenderer::Impl {
     std::unordered_map<SurfaceHandle, WinSurface> surfaces;
     std::unordered_map<TextureHandle, GpuTexture> textures;
     std::unordered_map<std::string, GpuTexture> icon_textures;
+    std::vector<SdfVertex> scratch_verts;
+    std::vector<SdfBatch> scratch_batches;
     SurfaceHandle next_surface{1};
     TextureHandle next_texture{1};
 
@@ -213,8 +215,21 @@ struct GpuSdfRenderer::Impl {
         const GLenum upload_fmt = use_gl33 ? GL_RED : GL_LUMINANCE;
         gl.BindTexture(GL_TEXTURE_2D, glyph_tex);
         gl.PixelStorei(GL_UNPACK_ALIGNMENT, 1);
-        gl.TexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, FontManager::kAtlasSize, FontManager::kAtlasSize,
-                         upload_fmt, GL_UNSIGNED_BYTE, fonts.atlasPixels().data());
+        int32_t y0 = 0;
+        int32_t y1 = FontManager::kAtlasSize;
+        if (uploaded_atlas_ver != 0 && fonts.takeAtlasDirtyRows(y0, y1) &&
+            (y0 > 0 || y1 < FontManager::kAtlasSize)) {
+            y0 = std::clamp(y0, 0, FontManager::kAtlasSize - 1);
+            y1 = std::clamp(y1, y0 + 1, FontManager::kAtlasSize);
+            const uint8_t* row_ptr = fonts.atlasPixels().data() +
+                                     static_cast<size_t>(y0) * static_cast<size_t>(FontManager::kAtlasSize);
+            gl.TexSubImage2D(GL_TEXTURE_2D, 0, 0, y0, FontManager::kAtlasSize, y1 - y0,
+                             upload_fmt, GL_UNSIGNED_BYTE, row_ptr);
+        } else {
+            (void)fonts.takeAtlasDirtyRows(y0, y1);
+            gl.TexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, FontManager::kAtlasSize, FontManager::kAtlasSize,
+                             upload_fmt, GL_UNSIGNED_BYTE, fonts.atlasPixels().data());
+        }
         gl.PixelStorei(GL_UNPACK_ALIGNMENT, 4);
         uploaded_atlas_ver = fonts.atlasVersion();
     }
@@ -852,10 +867,10 @@ FrameStats GpuSdfRenderer::renderFrame(SurfaceHandle surface, const DrawList& dr
         }
     } binder(*impl_);
 
-    std::vector<SdfVertex> verts;
-    std::vector<SdfBatch> batches;
     detail::encodeSdfDrawList(draw_list, surf.width, surf.height, dpi_scale,
-                              impl_->fonts, binder, verts, batches, stats);
+                              impl_->fonts, binder, impl_->scratch_verts, impl_->scratch_batches, stats);
+    const auto& verts = impl_->scratch_verts;
+    const auto& batches = impl_->scratch_batches;
 
     const auto t_enc = std::chrono::steady_clock::now();
 

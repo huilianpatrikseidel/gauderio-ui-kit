@@ -124,18 +124,25 @@ public:
     bool dispatchIme(ImeCompositionEvent& ev);
     bool dispatchFileDrop(Widget* root, FileDropEvent& ev);
 
-    void setPointerCapture(WeakRef<Widget> widget) { captured_ = std::move(widget); }
-    void releasePointerCapture() { captured_.reset(); }
+    void setPointerCapture(WeakRef<Widget> widget) {
+        captured_ = std::move(widget);
+        captured_button_ = PointerButton::None;
+    }
+    void releasePointerCapture() {
+        captured_.reset();
+        captured_button_ = PointerButton::None;
+    }
     [[nodiscard]] Widget* pointerCaptureWidget() const noexcept { return captured_.get(); }
     [[nodiscard]] Widget* hoveredWidget() const noexcept { return hovered_.get(); }
 
     [[nodiscard]] static Widget* hitTest(Widget* root, Vec2F point);
-    [[nodiscard]] static std::vector<Widget*> buildAncestorChain(Widget* target);
+    [[nodiscard]] static std::vector<WeakRef<Widget>> buildAncestorChain(Widget* target);
 
 private:
     FocusManager& focus_;
     WeakRef<Widget> hovered_;
     WeakRef<Widget> captured_;
+    PointerButton captured_button_{PointerButton::None};
 };
 
 } // namespace gauderio::ui

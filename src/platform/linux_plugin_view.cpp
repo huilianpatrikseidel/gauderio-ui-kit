@@ -380,8 +380,8 @@ void* createEmbeddedPlatformChild(void* parentHandle,
     return reinterpret_cast<void*>(static_cast<uintptr_t>(childWin));
 #else
     (void)parentHandle;
-    (void)physW;
-    (void)physH;
+    (void)logicalW;
+    (void)logicalH;
     (void)ioDpiScale;
     (void)owner;
     (void)ctx;

@@ -239,12 +239,34 @@ fragment float4 PSMain(PSIn i [[stage_in]],
             float rd = exp(-d1 * 18.0) * 0.65;
             col = c1 * b1 * 0.54 + c2 * b2 * 0.50 + c3 * rd;
             alpha = clamp(b1 * 0.40 + b2 * 0.38 + rd * 0.45, 0.0, 1.0) * right_mask;
-        } else {
-            float r = length(sp);
-            float wv = pow(0.5 + 0.5 * cos(r * 16.0 - t * 2.5), 5.0);
-            float gl = exp(-r * 1.3);
-            col = mix(c1, c2, wv) * (gl * 0.45 + wv * 0.75);
-            alpha = clamp(gl * 0.35 + wv * 0.48, 0.0, 1.0) * right_mask;
+        } else if (pat == 2) { // HarmonicWaves
+            float acc = 0.0;
+            for (int k = 0; k < 4; ++k) {
+                float fi = float(k);
+                float y = sin(sp.x * (2.2 + fi * 0.6) + t * (0.8 + fi * 0.2) + fi) * 0.26;
+                acc += exp(-abs(sp.y - y + (fi - 1.5) * 0.16) * 14.0) * (0.45 - fi * 0.06);
+            }
+            col = mix(c1, c2, clamp(i.uv.y, 0.0, 1.0)) * acc * 1.3;
+            alpha = clamp(acc, 0.0, 1.0) * right_mask;
+        } else if (pat == 3) { // NebulaContours
+            float2 np = float2(sp.x * 0.85, sp.y * 1.15);
+            float d0 = length(np) + 0.18 * sin(sp.x * 3.0 + t) * cos(sp.y * 2.6 - t * 0.7);
+            float rings = pow(0.5 + 0.5 * cos(d0 * 18.0 - t * 2.0), 6.0);
+            float glow = exp(-d0 * 1.4);
+            col = mix(c1, c2, rings) * (glow * 0.5 + rings * 0.75);
+            alpha = clamp(glow * 0.35 + rings * 0.45, 0.0, 1.0) * right_mask;
+        } else if (pat == 4) { // AcousticRings
+            float dist = length(float2(sp.x - 0.35, sp.y));
+            float wave = pow(0.5 + 0.5 * sin(dist * 22.0 - t * 3.0), 8.0) * exp(-dist * 1.1);
+            float bloom = exp(-dist * 1.6) * 0.42;
+            col = c1 * (bloom + wave * 0.9) + c3 * wave * 0.4;
+            alpha = clamp(bloom + wave * 0.6, 0.0, 1.0) * right_mask;
+        } else { // 5: SolarCaustics
+            float va = sin(sp.x * 4.0 + t) + cos(sp.y * 3.5 - t * 0.8);
+            float vb = sin((sp.x + sp.y) * 3.2 - t * 0.6);
+            float caust = pow(clamp(1.0 - abs(va + vb) * 0.38, 0.0, 1.0), 4.0);
+            col = mix(c1, c2, caust) * (0.35 + caust * 0.95);
+            alpha = clamp(caust * 0.72, 0.0, 1.0) * right_mask;
         }
         return float4(clamp(col, 0.0, 1.0), alpha * card_mask * i.fill_col.a);
     }
@@ -298,6 +320,8 @@ struct GpuSdfRenderer::Impl {
     std::unordered_map<SurfaceHandle, WinSurface> surfaces;
     std::unordered_map<TextureHandle, GpuTexture> textures;
     std::unordered_map<std::string, GpuTexture> icon_textures;
+    std::vector<SdfVertex> scratch_verts;
+    std::vector<SdfBatch> scratch_batches;
     SurfaceHandle next_surface{1};
     TextureHandle next_texture{1};
 
@@ -347,10 +371,26 @@ struct GpuSdfRenderer::Impl {
 
     void ensureGlyphAtlasUploaded() {
         if (!glyph_tex || uploaded_atlas_ver == fonts.atlasVersion()) return;
-        [glyph_tex replaceRegion:MTLRegionMake2D(0, 0, FontManager::kAtlasSize, FontManager::kAtlasSize)
-                     mipmapLevel:0
-                       withBytes:fonts.atlasPixels().data()
-                     bytesPerRow:static_cast<NSUInteger>(FontManager::kAtlasSize)];
+        int32_t y0 = 0;
+        int32_t y1 = FontManager::kAtlasSize;
+        if (uploaded_atlas_ver != 0 && fonts.takeAtlasDirtyRows(y0, y1) &&
+            (y0 > 0 || y1 < FontManager::kAtlasSize)) {
+            y0 = std::clamp(y0, 0, FontManager::kAtlasSize - 1);
+            y1 = std::clamp(y1, y0 + 1, FontManager::kAtlasSize);
+            const uint8_t* row_ptr = fonts.atlasPixels().data() +
+                                     static_cast<size_t>(y0) * static_cast<size_t>(FontManager::kAtlasSize);
+            [glyph_tex replaceRegion:MTLRegionMake2D(0, static_cast<NSUInteger>(y0),
+                                                     FontManager::kAtlasSize, static_cast<NSUInteger>(y1 - y0))
+                         mipmapLevel:0
+                           withBytes:row_ptr
+                         bytesPerRow:static_cast<NSUInteger>(FontManager::kAtlasSize)];
+        } else {
+            (void)fonts.takeAtlasDirtyRows(y0, y1);
+            [glyph_tex replaceRegion:MTLRegionMake2D(0, 0, FontManager::kAtlasSize, FontManager::kAtlasSize)
+                         mipmapLevel:0
+                           withBytes:fonts.atlasPixels().data()
+                         bytesPerRow:static_cast<NSUInteger>(FontManager::kAtlasSize)];
+        }
         uploaded_atlas_ver = fonts.atlasVersion();
     }
 
@@ -645,6 +685,9 @@ FrameStats GpuSdfRenderer::renderFrame(SurfaceHandle surface, const DrawList& dr
             const std::string key = std::string(asset) + "@" + std::to_string(sz);
             auto iit = impl.icon_textures.find(key);
             if (iit == impl.icon_textures.end()) {
+                if (impl.icon_textures.size() >= 256) {
+                    impl.icon_textures.clear();
+                }
                 const auto& icon = impl.svgs.getOrRasterize(asset, sz);
                 id<MTLTexture> tex = impl.createRgbaTexture(icon.width, icon.height, icon.rgba.data(), false);
                 iit = impl.icon_textures.emplace(key, Impl::GpuTexture{icon.width, icon.height, tex}).first;
@@ -658,10 +701,10 @@ FrameStats GpuSdfRenderer::renderFrame(SurfaceHandle surface, const DrawList& dr
         }
     } binder(*impl_);
 
-    std::vector<SdfVertex> verts;
-    std::vector<SdfBatch> batches;
     detail::encodeSdfDrawList(draw_list, surf.width, surf.height, dpi_scale,
-                              impl_->fonts, binder, verts, batches, stats);
+                              impl_->fonts, binder, impl_->scratch_verts, impl_->scratch_batches, stats);
+    const auto& verts = impl_->scratch_verts;
+    const auto& batches = impl_->scratch_batches;
 
     const auto t_enc = std::chrono::steady_clock::now();
 

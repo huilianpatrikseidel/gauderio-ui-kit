@@ -184,8 +184,11 @@ void EmptyState::rebuildActions() {
         const std::string action_id = act.id;
         const auto cb = act.on_click;
         btn->onClick.connect([this, action_id, cb]() {
+            const auto weak = weakSelf();
             if (cb) cb();
-            onActionTriggered.emit(action_id);
+            if (weak.get()) {
+                onActionTriggered.emit(action_id);
+            }
         });
         action_buttons_.push_back(btn);
     }
@@ -266,8 +269,11 @@ void EmptyState::rebuildRecent() {
             const std::string item_id = item.id.empty() ? item.label : item.id;
             const auto cb = item.on_click;
             row_btn->onClick.connect([this, i, item_id, cb]() {
+                const auto weak = weakSelf();
                 if (cb) cb();
-                onRecentItemClicked.emit(i, item_id);
+                if (weak.get()) {
+                    onRecentItemClicked.emit(i, item_id);
+                }
             });
         }
     }

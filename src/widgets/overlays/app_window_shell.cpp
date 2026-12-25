@@ -26,6 +26,8 @@ AppWindowShell::AppWindowShell(ApplicationContext& app, Window* window, bool hea
 
     top_menu_ = win_->rootWidget()->emplaceChild<DropdownMenu>(&app_);
     about_dlg_ = win_->rootWidget()->emplaceChild<AboutDialog>(&app_);
+    if (top_menu_) top_menu_weak_ = top_menu_->weakSelf();
+    if (about_dlg_) about_dlg_weak_ = about_dlg_->weakSelf();
 
     if (auto* tb = win_->titleBar()) {
         auto tb_weak = tb->weakSelf();
@@ -129,29 +131,32 @@ AppWindowShell::~AppWindowShell() {
 
 void AppWindowShell::setMenus(std::vector<std::string> labels, MenuBuilder builder) {
     menu_builder_ = std::move(builder);
-    if (win_ && win_->titleBar()) {
+    if (win_ && root_weak_.get() && win_->titleBar()) {
         win_->titleBar()->setMenuLabels(std::move(labels));
     }
 }
 
 void AppWindowShell::setAboutInfo(AboutDialogDesc desc) {
     has_about_info_ = true;
-    if (about_dlg_) {
-        about_dlg_->setInfo(std::move(desc));
+    if (auto* dlg = static_cast<AboutDialog*>(about_dlg_weak_.get())) {
+        dlg->setInfo(std::move(desc));
     }
-    if (win_ && win_->titleBar()) {
+    if (win_ && root_weak_.get() && win_->titleBar()) {
         win_->titleBar()->setBrandClickable(true);
     }
 }
 
 void AppWindowShell::setUpdateConfig(UpdateConfig cfg, UpdateDialogLabels labels) {
+    if (!root_weak_.get() || !win_) return;
     if (!update_mgr_) {
         update_mgr_ = std::make_shared<UpdateManager>(app_);
         auto id = update_mgr_->onUpdateAvailable.connect([this](const UpdateManifest&) {
-            if (update_dlg_ && last_check_silent_ && !update_dlg_->isOpen()) {
+            if (!root_weak_.get() || !win_) return;
+            auto* ud = static_cast<UpdateDialog*>(update_dlg_weak_.get());
+            if (ud && last_check_silent_ && !ud->isOpen()) {
                 closeMenu();
-                update_dlg_->open();
-                if (win_) win_->requestRepaint();
+                ud->open();
+                win_->requestRepaint();
             }
         });
         std::weak_ptr<UpdateManager> mgr_weak = update_mgr_;
@@ -161,28 +166,31 @@ void AppWindowShell::setUpdateConfig(UpdateConfig cfg, UpdateDialogLabels labels
     }
     update_mgr_->setConfig(std::move(cfg));
 
-    if (!update_dlg_ && win_ && win_->rootWidget()) {
+    if (!update_dlg_weak_.get() && win_->rootWidget()) {
         update_dlg_ = win_->rootWidget()->emplaceChild<UpdateDialog>(update_mgr_, &app_);
+        if (update_dlg_) update_dlg_weak_ = update_dlg_->weakSelf();
     }
-    if (update_dlg_) {
-        update_dlg_->setLabels(std::move(labels));
+    if (auto* ud = static_cast<UpdateDialog*>(update_dlg_weak_.get())) {
+        ud->setLabels(std::move(labels));
     }
 }
 
 void AppWindowShell::checkForUpdates(bool silent) {
     if (!update_mgr_) return;
     last_check_silent_ = silent;
-    if (!silent && update_dlg_) {
-        closeMenu();
-        update_dlg_->open();
-        if (win_) win_->requestRepaint();
+    if (!silent && root_weak_.get() && win_) {
+        if (auto* ud = static_cast<UpdateDialog*>(update_dlg_weak_.get())) {
+            closeMenu();
+            ud->open();
+            win_->requestRepaint();
+        }
     }
     update_mgr_->checkForUpdates(silent);
 }
 
 void AppWindowShell::setSettingsAction(std::string tooltip, std::function<void()> on_click) {
     settings_cb_ = std::move(on_click);
-    if (!win_ || !win_->titleBar()) return;
+    if (!win_ || !root_weak_.get() || !win_->titleBar()) return;
     auto* tb = win_->titleBar();
     auto actions = tb->trailingActions();
     bool found = false;
@@ -200,13 +208,15 @@ void AppWindowShell::setSettingsAction(std::string tooltip, std::function<void()
 }
 
 void AppWindowShell::setTaskbarProgress(TaskbarProgressState state, uint64_t done, uint64_t total) {
-    if (!headless_ && win_) {
+    if (!headless_ && win_ && root_weak_.get()) {
         Win32WindowChrome::setTaskbarProgress(win_, state, done, total);
     }
 }
 
 void AppWindowShell::openMenu(size_t menu_index, bool cross_switch) {
-    if (!top_menu_ || !win_ || !win_->titleBar() || !menu_builder_) return;
+    if (!root_weak_.get() || !win_ || !win_->titleBar() || !menu_builder_) return;
+    auto* tm = static_cast<DropdownMenu*>(top_menu_weak_.get());
+    if (!tm) return;
     auto* tb = win_->titleBar();
     if (menu_index >= tb->menuLabels().size()) return;
     auto items = menu_builder_(menu_index);
@@ -214,32 +224,33 @@ void AppWindowShell::openMenu(size_t menu_index, bool cross_switch) {
 
     active_menu_idx_ = static_cast<int32_t>(menu_index);
     tb->setActiveMenuIndex(active_menu_idx_);
-    top_menu_->setItems(std::move(items));
+    tm->setItems(std::move(items));
     const RectF anchor = tb->menuItemRect(menu_index);
-    top_menu_->openAt({anchor.x, anchor.bottom() + 4.0f}, 216.0f, cross_switch);
+    tm->openAt({anchor.x, anchor.bottom() + 4.0f}, 216.0f, cross_switch);
     win_->requestRepaint();
 }
 
 void AppWindowShell::closeMenu() {
-    if (top_menu_ && top_menu_->isOpen()) {
-        top_menu_->close();
+    if (auto* tm = static_cast<DropdownMenu*>(top_menu_weak_.get()); tm && tm->isOpen()) {
+        tm->close();
     }
     active_menu_idx_ = -1;
-    if (win_ && win_->titleBar()) {
+    if (win_ && root_weak_.get() && win_->titleBar()) {
         win_->titleBar()->setActiveMenuIndex(-1);
     }
 }
 
 void AppWindowShell::openAbout() {
-    if (!about_dlg_ || !has_about_info_) return;
+    auto* dlg = static_cast<AboutDialog*>(about_dlg_weak_.get());
+    if (!dlg || !has_about_info_ || !root_weak_.get()) return;
     closeMenu();
-    about_dlg_->open();
+    dlg->open();
     if (win_) win_->requestRepaint();
 }
 
 void AppWindowShell::closeAbout() {
-    if (about_dlg_ && about_dlg_->isOpen()) {
-        about_dlg_->close();
+    if (auto* dlg = static_cast<AboutDialog*>(about_dlg_weak_.get()); dlg && dlg->isOpen()) {
+        dlg->close();
     }
 }
 

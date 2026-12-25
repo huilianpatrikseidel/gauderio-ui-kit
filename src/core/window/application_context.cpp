@@ -77,6 +77,7 @@ ApplicationContext::ApplicationContext(const Config& cfg)
 }
 
 ApplicationContext::~ApplicationContext() {
+    if (alive_) alive_->store(false, std::memory_order_release);
     task_pool_.shutdown();
     for (auto& w : windows_.windows()) {
         if (w) w->forceClose();
@@ -201,9 +202,13 @@ void ApplicationContext::processSdlEvents(int32_t wait_timeout_ms) {
                     const float sc = w->effectiveDpiScale();
                     pe.delta = {ev.motion.xrel / sc, ev.motion.yrel / sc};
                     pe.mods = sdlModsToKeyMod(SDL_GetModState());
+                    const bool had_tip = w->hasPendingTooltip();
                     w->eventRouter().dispatchPointer(w->rootWidget(), pe);
                     w->updateHoverTooltip(pe.pos);
-                    w->requestRepaint();
+                    const bool root_dirty = w->rootWidget() && w->rootWidget()->isVisualDirty();
+                    if (root_dirty || had_tip != w->hasPendingTooltip()) {
+                        w->requestRepaint();
+                    }
                 }
                 break;
             case SDL_EVENT_MOUSE_BUTTON_DOWN:
@@ -242,11 +247,6 @@ void ApplicationContext::processSdlEvents(int32_t wait_timeout_ms) {
                     if (ev.type == SDL_EVENT_KEY_DOWN) w->hideHoverTooltip();
                     const KeyMod mods = sdlModsToKeyMod(ev.key.mod);
                     const bool pressed = (ev.type == SDL_EVENT_KEY_DOWN);
-                    if (pressed && ev.key.scancode == SDL_SCANCODE_TAB) {
-                        w->focusManager().moveFocus(w->rootWidget(), hasMod(mods, KeyMod::Shift));
-                        w->requestRepaint();
-                        break;
-                    }
                     if (pressed && shortcuts_.dispatch(ev.key.scancode, mods,
                                                        w->focusManager().isTextInputFocused())) {
                         w->requestRepaint();
@@ -259,6 +259,46 @@ void ApplicationContext::processSdlEvents(int32_t wait_timeout_ms) {
                     ke.keycode = ev.key.key;
                     ke.mods = mods;
                     w->eventRouter().dispatchKey(w->rootWidget(), ke);
+                    if (pressed && !ke.handled && ev.key.scancode == SDL_SCANCODE_TAB) {
+                        w->focusManager().moveFocus(w->rootWidget(), hasMod(mods, KeyMod::Shift));
+                    }
+                    if (w->focusManager().isTextInputFocused() && w->sdlWindow()) {
+                        const RectF ime_r = w->focusManager().activeImeRect();
+                        if (!ime_r.empty()) {
+                            const float sc = w->effectiveDpiScale();
+                            SDL_Rect sr{
+                                static_cast<int>(std::lround(ime_r.x * sc)),
+                                static_cast<int>(std::lround(ime_r.y * sc)),
+                                std::max(1, static_cast<int>(std::lround(ime_r.w * sc))),
+                                std::max(1, static_cast<int>(std::lround(ime_r.h * sc))),
+                            };
+                            SDL_SetTextInputArea(w->sdlWindow(), &sr, 0);
+                        }
+                    }
+                    w->requestRepaint();
+                }
+                break;
+            case SDL_EVENT_TEXT_EDITING:
+                if (Window* w = windows_.findBySdlId(ev.edit.windowID)) {
+                    ImeCompositionEvent ime{};
+                    ime.preedit_utf8 = ev.edit.text ? ev.edit.text : "";
+                    ime.cursor_start = ev.edit.start;
+                    ime.selection_length = ev.edit.length;
+                    ime.committed = false;
+                    w->eventRouter().dispatchIme(ime);
+                    if (w->sdlWindow()) {
+                        const RectF ime_r = w->focusManager().activeImeRect();
+                        if (!ime_r.empty()) {
+                            const float sc = w->effectiveDpiScale();
+                            SDL_Rect sr{
+                                static_cast<int>(std::lround(ime_r.x * sc)),
+                                static_cast<int>(std::lround(ime_r.y * sc)),
+                                std::max(1, static_cast<int>(std::lround(ime_r.w * sc))),
+                                std::max(1, static_cast<int>(std::lround(ime_r.h * sc))),
+                            };
+                            SDL_SetTextInputArea(w->sdlWindow(), &sr, ev.edit.start);
+                        }
+                    }
                     w->requestRepaint();
                 }
                 break;

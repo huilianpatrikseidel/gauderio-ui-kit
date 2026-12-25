@@ -216,12 +216,34 @@ void main() {
             float rd = exp(-d1 * 18.0) * 0.65;
             col = c1 * b1 * 0.54 + c2 * b2 * 0.50 + c3 * rd;
             alpha = clamp(b1 * 0.40 + b2 * 0.38 + rd * 0.45, 0.0, 1.0) * right_mask;
-        } else {
-            float r = length(sp);
-            float wv = pow(0.5 + 0.5 * cos(r * 16.0 - t * 2.5), 5.0);
-            float gl = exp(-r * 1.3);
-            col = mix(c1, c2, wv) * (gl * 0.45 + wv * 0.75);
-            alpha = clamp(gl * 0.35 + wv * 0.48, 0.0, 1.0) * right_mask;
+        } else if (pat == 2) { // HarmonicWaves
+            float acc = 0.0;
+            for (int k = 0; k < 4; ++k) {
+                float fi = float(k);
+                float y = sin(sp.x * (2.2 + fi * 0.6) + t * (0.8 + fi * 0.2) + fi) * 0.26;
+                acc += exp(-abs(sp.y - y + (fi - 1.5) * 0.16) * 14.0) * (0.45 - fi * 0.06);
+            }
+            col = mix(c1, c2, clamp(v_uv.y, 0.0, 1.0)) * acc * 1.3;
+            alpha = clamp(acc, 0.0, 1.0) * right_mask;
+        } else if (pat == 3) { // NebulaContours
+            vec2 np = vec2(sp.x * 0.85, sp.y * 1.15);
+            float d0 = length(np) + 0.18 * sin(sp.x * 3.0 + t) * cos(sp.y * 2.6 - t * 0.7);
+            float rings = pow(0.5 + 0.5 * cos(d0 * 18.0 - t * 2.0), 6.0);
+            float glow = exp(-d0 * 1.4);
+            col = mix(c1, c2, rings) * (glow * 0.5 + rings * 0.75);
+            alpha = clamp(glow * 0.35 + rings * 0.45, 0.0, 1.0) * right_mask;
+        } else if (pat == 4) { // AcousticRings
+            float dist = length(vec2(sp.x - 0.35, sp.y));
+            float wave = pow(0.5 + 0.5 * sin(dist * 22.0 - t * 3.0), 8.0) * exp(-dist * 1.1);
+            float bloom = exp(-dist * 1.6) * 0.42;
+            col = c1 * (bloom + wave * 0.9) + c3 * wave * 0.4;
+            alpha = clamp(bloom + wave * 0.6, 0.0, 1.0) * right_mask;
+        } else { // 5: SolarCaustics
+            float va = sin(sp.x * 4.0 + t) + cos(sp.y * 3.5 - t * 0.8);
+            float vb = sin((sp.x + sp.y) * 3.2 - t * 0.6);
+            float caust = pow(clamp(1.0 - abs(va + vb) * 0.38, 0.0, 1.0), 4.0);
+            col = mix(c1, c2, caust) * (0.35 + caust * 0.95);
+            alpha = clamp(caust * 0.72, 0.0, 1.0) * right_mask;
         }
         FRAG_COLOR = vec4(clamp(col, 0.0, 1.0), alpha * card_mask * v_fill_col.a);
     }

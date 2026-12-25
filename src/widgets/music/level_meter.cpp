@@ -34,8 +34,12 @@ void LevelMeter::tickDisplay(float dt_sec) {
     const float fall_rate = (ballistics_ == MeterDisplayBallistics::IecPpm) ? 11.8f : 18.0f;
     auto updateCh = [&](const std::shared_ptr<const AtomicMeterData>& src,
                         float& disp, float& hold, float& timer) {
-        const float target = src ? src->read().peak_db : -96.0f;
-        if (src && src->read().clipped) clipped_ = true;
+        float target = -96.0f;
+        if (src) {
+            const auto s = src->read();
+            target = s.peak_db;
+            if (s.clipped) clipped_ = true;
+        }
         if (target >= disp) disp = target;
         else disp = std::max(target, disp - fall_rate * dt_sec);
         if (disp >= hold) { hold = disp; timer = 1.5f; }

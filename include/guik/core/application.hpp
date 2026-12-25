@@ -56,6 +56,7 @@ public:
     [[nodiscard]] WindowManager& windows() noexcept { return windows_; }
 
     void post(std::function<void()> fn) { main_executor_.post(std::move(fn)); }
+    [[nodiscard]] std::shared_ptr<std::atomic<bool>> aliveToken() const noexcept { return alive_; }
 
     /// Armed-Poll realtime watch management (20 Hz atomic poll -> 60 FPS VSync -> Sleeping <0.1% CPU).
     uint64_t registerRealtimeWatch(std::function<bool()> is_active_fn);
@@ -102,6 +103,7 @@ private:
     std::vector<std::string> pending_drop_paths_;
     uint32_t pending_drop_window_id_{0};
     Vec2F pending_drop_pos_{};
+    std::shared_ptr<std::atomic<bool>> alive_{std::make_shared<std::atomic<bool>>(true)};
 };
 
 } // namespace gauderio::ui

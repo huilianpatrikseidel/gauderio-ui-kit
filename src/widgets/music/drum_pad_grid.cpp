@@ -25,7 +25,7 @@ DrumPadGrid::DrumPadGrid(size_t rows, size_t cols, ApplicationContext* ctx)
 
 void DrumPadGrid::onPointerEvent(PointerEvent& ev) {
     Control::onPointerEvent(ev);
-    if (pads_.empty()) return;
+    if (pads_.empty() || rows_ == 0 || cols_ == 0 || bounds_.w <= 0.0f || bounds_.h <= 0.0f) return;
     const float cw = bounds_.w / static_cast<float>(cols_);
     const float ch = bounds_.h / static_cast<float>(rows_);
     const size_t c = std::min(cols_ - 1, static_cast<size_t>(std::max(0.0f, ev.pos.x - bounds_.x) / cw));
@@ -46,10 +46,23 @@ void DrumPadGrid::onPointerEvent(PointerEvent& ev) {
             markVisualDirty();
             ev.consume();
         }
+    } else if (ev.kind == PointerEventKind::Up && ev.button == PointerButton::Left) {
+        bool any_changed = false;
+        for (auto& p : pads_) {
+            if (p.playing) {
+                p.playing = false;
+                any_changed = true;
+            }
+        }
+        if (any_changed) {
+            markVisualDirty();
+            ev.consume();
+        }
     }
 }
 
 void DrumPadGrid::onRender(DrawList& dl, const ThemeTokens& theme) {
+    if (rows_ == 0 || cols_ == 0) return;
     const float gap = 8.0f;
     const float pw = (bounds_.w - gap * (cols_ - 1)) / static_cast<float>(cols_);
     const float ph = (bounds_.h - gap * (rows_ - 1)) / static_cast<float>(rows_);

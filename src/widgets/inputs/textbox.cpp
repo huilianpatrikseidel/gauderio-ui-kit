@@ -65,7 +65,7 @@ void Textbox::onFocusChanged(bool focused, bool focus_visible) {
 void Textbox::onKeyEvent(KeyEvent& ev) {
     if (!enabled_ || read_only_ || !ev.pressed) return;
     const bool shift = hasMod(ev.mods, KeyMod::Shift);
-    const bool ctrl = hasMod(ev.mods, KeyMod::Ctrl);
+    const bool ctrl = hasMod(ev.mods, KeyMod::Primary) || hasMod(ev.mods, KeyMod::Ctrl);
     if (ev.scancode == SDL_SCANCODE_BACKSPACE) { doc_.deleteBackward(); dirty_ = true; onValueChanged.emit(doc_.text()); ev.consume(); }
     else if (ev.scancode == SDL_SCANCODE_DELETE) { doc_.deleteForward(); dirty_ = true; onValueChanged.emit(doc_.text()); ev.consume(); }
     else if (ev.scancode == SDL_SCANCODE_LEFT) { doc_.moveCaretLeft(shift); ev.consume(); }

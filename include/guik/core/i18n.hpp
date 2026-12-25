@@ -32,7 +32,7 @@ public:
 
     [[nodiscard]] std::string translate(std::string_view key,
                                         std::string_view fallback = {}) const {
-        auto it = entries_.find(std::string(key));
+        auto it = entries_.find(key);
         if (it != entries_.end()) return it->second;
         return fallback.empty() ? std::string(key) : std::string(fallback);
     }
@@ -66,9 +66,22 @@ public:
     [[nodiscard]] TextDirection direction() const noexcept { return direction_; }
 
 private:
+    struct TransparentStringHash {
+        using is_transparent = void;
+        size_t operator()(std::string_view sv) const noexcept {
+            return std::hash<std::string_view>{}(sv);
+        }
+    };
+    struct TransparentStringEqual {
+        using is_transparent = void;
+        bool operator()(std::string_view a, std::string_view b) const noexcept {
+            return a == b;
+        }
+    };
+
     std::string locale_{"pt-BR"};
     TextDirection direction_{TextDirection::LTR};
-    std::unordered_map<std::string, std::string> entries_;
+    std::unordered_map<std::string, std::string, TransparentStringHash, TransparentStringEqual> entries_;
 };
 
 } // namespace gauderio::ui

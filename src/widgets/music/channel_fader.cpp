@@ -25,11 +25,31 @@ ChannelFader::ChannelFader(ApplicationContext* ctx) : RangeControl(ctx) {
     style().height = 172.0f;
 }
 
+namespace {
+struct FaderRailGeometry {
+    float rail_x;
+    float top_y;
+    float rail_h;
+    float readout_h;
+};
+
+FaderRailGeometry computeFaderRail(const RectF& bounds) noexcept {
+    constexpr float kReadoutH = 18.0f;
+    return {
+        bounds.x + bounds.w * 0.64f,
+        bounds.y + 8.0f,
+        std::max(24.0f, bounds.h - 16.0f - kReadoutH),
+        kReadoutH,
+    };
+}
+} // namespace
+
 void ChannelFader::onPointerEvent(PointerEvent& ev) {
     RangeControl::onPointerEvent(ev);
     if (!enabled_ || read_only_) return;
+    const FaderRailGeometry g = computeFaderRail(bounds_);
     auto setFromY = [&](float y) {
-        const float norm = 1.0f - std::clamp((y - bounds_.y - 10.0f) / std::max(1.0f, bounds_.h - 20.0f), 0.0f, 1.0f);
+        const float norm = 1.0f - std::clamp((y - g.top_y) / g.rail_h, 0.0f, 1.0f);
         double db = min_value_ + norm * (max_value_ - min_value_);
         // Subtle magnetic detent at 0.0 dB unity gain!
         if (std::abs(db) < 1.2) db = 0.0;
@@ -43,7 +63,7 @@ void ChannelFader::onPointerEvent(PointerEvent& ev) {
     } else if (ev.kind == PointerEventKind::Move && dragging_) {
         setFromY(ev.pos.y);
         ev.consume();
-    } else if (ev.kind == PointerEventKind::Up && dragging_) {
+    } else if (ev.kind == PointerEventKind::Up && ev.button == PointerButton::Left && dragging_) {
         dragging_ = false;
         onValueCommitted.emit(value_);
         ev.consume();
@@ -52,10 +72,11 @@ void ChannelFader::onPointerEvent(PointerEvent& ev) {
 
 void ChannelFader::onRender(DrawList& dl, const ThemeTokens& theme) {
     const Color acc = accent_override_.value_or(theme.color.accent.primary);
-    const float rail_x = bounds_.x + bounds_.w * 0.64f;
-    const float top_y = bounds_.y + 8.0f;
-    const float readout_h = 18.0f;
-    const float rail_h = std::max(24.0f, bounds_.h - 16.0f - readout_h);
+    const FaderRailGeometry g = computeFaderRail(bounds_);
+    const float rail_x = g.rail_x;
+    const float top_y = g.top_y;
+    const float readout_h = g.readout_h;
+    const float rail_h = g.rail_h;
     const float norm = static_cast<float>(normalized());
     const float thumb_y = top_y + (1.0f - norm) * rail_h;
 

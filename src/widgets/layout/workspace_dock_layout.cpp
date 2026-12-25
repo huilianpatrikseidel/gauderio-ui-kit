@@ -200,6 +200,11 @@ void WorkspaceDockLayout::setBottomTabVisible(std::string_view id, bool visible)
         if (t.id == id) { t.visible = visible; break; }
     }
     rebuildBottomTabBar();
+    if (!isBottomExpandable() && focus_mode_) {
+        focus_mode_ = false;
+        onFocusModeChanged.emit(false);
+    }
+    syncPaneLayout();
 }
 
 void WorkspaceDockLayout::setBottomTabExpandable(std::string_view id, bool expandable) {

@@ -49,6 +49,7 @@ public:
 
     void onPointerEvent(PointerEvent& ev) override;
     void onKeyEvent(KeyEvent& ev) override;
+    void onFocusChanged(bool focused, bool focus_visible) override;
     void onRender(DrawList& dl, const ThemeTokens& theme) override;
 
     Signal<uint8_t, float> onNoteOn;

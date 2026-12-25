@@ -25,7 +25,8 @@ Link::Link(std::string label, std::string href, ApplicationContext* ctx)
 
 void Link::onPointerEvent(PointerEvent& ev) {
     Control::onPointerEvent(ev);
-    if (ev.kind == PointerEventKind::Up && ev.button == PointerButton::Left && enabled_) {
+    if (ev.kind == PointerEventKind::Up && ev.button == PointerButton::Left &&
+        enabled_ && bounds_.contains(ev.pos)) {
         onActivated.emit(href_);
         ev.consume();
     }

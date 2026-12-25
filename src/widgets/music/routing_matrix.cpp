@@ -25,6 +25,7 @@ void RoutingMatrix::setConnection(size_t s, size_t d, float amount) {
 
 void RoutingMatrix::onPointerEvent(PointerEvent& ev) {
     Control::onPointerEvent(ev);
+    if (sources_ == 0 || dests_ == 0 || bounds_.w <= 0.0f || bounds_.h <= 0.0f) return;
     if (ev.kind == PointerEventKind::Down && ev.button == PointerButton::Left) {
         const size_t c = std::min(dests_ - 1, static_cast<size_t>(std::max(0.0f, ev.pos.x - bounds_.x) / (bounds_.w / dests_)));
         const size_t r = std::min(sources_ - 1, static_cast<size_t>(std::max(0.0f, ev.pos.y - bounds_.y) / (bounds_.h / sources_)));
@@ -37,6 +38,7 @@ void RoutingMatrix::onPointerEvent(PointerEvent& ev) {
 }
 
 void RoutingMatrix::onRender(DrawList& dl, const ThemeTokens& theme) {
+    if (sources_ == 0 || dests_ == 0) return;
     const float cw = bounds_.w / static_cast<float>(dests_);
     const float ch = bounds_.h / static_cast<float>(sources_);
     for (size_t r = 0; r < sources_; ++r) {

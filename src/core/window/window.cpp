@@ -381,9 +381,17 @@ void Window::tickTooltip(float dt_ms) {
 FrameStats Window::renderFrame(IRenderer& renderer, const ThemeTokens& theme, bool debug_yoga_overlay) {
     draw_list_.clear();
     if (root_) {
-        root_->computeLayout(static_cast<float>(logical_size_.x),
-                             static_cast<float>(logical_size_.y),
-                             ctx_ ? ctx_->i18n().direction() : TextDirection::LTR);
+        const TextDirection dir = ctx_ ? ctx_->i18n().direction() : TextDirection::LTR;
+        if (root_->isLayoutDirty() ||
+            last_layout_size_.x != logical_size_.x ||
+            last_layout_size_.y != logical_size_.y ||
+            last_layout_dir_ != dir) {
+            root_->computeLayout(static_cast<float>(logical_size_.x),
+                                 static_cast<float>(logical_size_.y),
+                                 dir);
+            last_layout_size_ = logical_size_;
+            last_layout_dir_ = dir;
+        }
         root_->renderTree(draw_list_, theme, debug_yoga_overlay);
     }
     draw_list_.flushOverlays();

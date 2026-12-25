@@ -116,6 +116,9 @@ private:
     AboutDialog* about_dlg_{nullptr};
     std::shared_ptr<UpdateManager> update_mgr_;
     UpdateDialog* update_dlg_{nullptr};
+    WeakRef<Widget> top_menu_weak_;
+    WeakRef<Widget> about_dlg_weak_;
+    WeakRef<Widget> update_dlg_weak_;
     MenuBuilder menu_builder_;
     std::function<void()> settings_cb_;
     int32_t active_menu_idx_{-1};

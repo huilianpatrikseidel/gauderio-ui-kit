@@ -202,6 +202,7 @@ public:
     using Overlay::Overlay;
     void setCaption(std::string c) { caption_ = std::move(c); markVisualDirty(); }
     void setTexture(TextureHandle t) { texture_ = t; markVisualDirty(); }
+    void onPointerEvent(PointerEvent& ev) override;
     void onRender(DrawList& dl, const ThemeTokens& theme) override;
 
 private:
@@ -301,6 +302,7 @@ class SideSheet : public Overlay {
 public:
     explicit SideSheet(std::string title = {}, ApplicationContext* ctx = nullptr);
     void setSheetWidth(float w) noexcept { sheet_w_ = std::max(220.0f, w); markVisualDirty(); }
+    void onPointerEvent(PointerEvent& ev) override;
     void onRender(DrawList& dl, const ThemeTokens& theme) override;
 
 private:
@@ -312,6 +314,7 @@ class BottomSheet : public Overlay {
 public:
     explicit BottomSheet(std::string title = {}, ApplicationContext* ctx = nullptr);
     void setSheetHeight(float h) noexcept { sheet_h_ = std::max(160.0f, h); markVisualDirty(); }
+    void onPointerEvent(PointerEvent& ev) override;
     void onRender(DrawList& dl, const ThemeTokens& theme) override;
 
 private:

@@ -17,6 +17,16 @@ namespace gauderio::ui {
 using namespace detail;
 
 // 33. Lightbox
+void Lightbox::onPointerEvent(PointerEvent& ev) {
+    if (!open_) return;
+    const RectF frame = bounds_.inset(Insets::all(40.0f));
+    if (ev.kind == PointerEventKind::Down && frame.contains(ev.pos)) {
+        ev.consume();
+        return;
+    }
+    Overlay::onPointerEvent(ev);
+}
+
 void Lightbox::onRender(DrawList& dl, const ThemeTokens& theme) {
     if (!open_) return;
     Overlay::onRender(dl, theme);

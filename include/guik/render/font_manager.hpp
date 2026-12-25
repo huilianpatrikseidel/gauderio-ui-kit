@@ -11,6 +11,7 @@
 
 struct FT_LibraryRec_;
 struct FT_FaceRec_;
+struct hb_buffer_t;
 struct hb_font_t;
 
 namespace gauderio::ui {
@@ -70,6 +71,15 @@ public:
 
     [[nodiscard]] const std::vector<uint8_t>& atlasPixels() const noexcept { return atlas_; }
     [[nodiscard]] uint64_t atlasVersion() const noexcept { return atlas_version_; }
+    [[nodiscard]] uint64_t atlasEpoch() const noexcept { return atlas_epoch_; }
+    [[nodiscard]] bool takeAtlasDirtyRows(int32_t& out_y0, int32_t& out_y1) noexcept {
+        if (dirty_y1_ <= dirty_y0_) return false;
+        out_y0 = dirty_y0_;
+        out_y1 = dirty_y1_;
+        dirty_y0_ = kAtlasSize;
+        dirty_y1_ = 0;
+        return true;
+    }
     [[nodiscard]] bool isReady() const noexcept { return initialized_; }
 
 private:
@@ -100,6 +110,7 @@ private:
     bool loadFaceFromMemory(uint8_t slot_idx, const uint8_t* data, size_t size);
 
     FT_LibraryRec_* ft_lib_{nullptr};
+    hb_buffer_t* hb_buf_{nullptr};
     FaceSlot faces_[6]{}; // 0:Jost-Reg, 1:Jost-Med, 2:Jost-Semi, 3:Jost-Bold, 4:SpaceMono-Reg, 5:SpaceMono-Bold
     bool initialized_{false};
 
@@ -107,7 +118,10 @@ private:
     int32_t shelf_x_{1};
     int32_t shelf_y_{1};
     int32_t shelf_h_{0};
+    int32_t dirty_y0_{0};
+    int32_t dirty_y1_{kAtlasSize};
     uint64_t atlas_version_{0};
+    uint64_t atlas_epoch_{1};
     std::unordered_map<GlyphKey, AtlasGlyph, GlyphKeyHash> glyph_cache_;
 };
 

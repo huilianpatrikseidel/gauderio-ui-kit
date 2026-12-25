@@ -168,6 +168,7 @@ public:
 
     void markLayoutDirty() noexcept;
     void markVisualDirty() noexcept;
+    [[nodiscard]] bool isLayoutDirty() const noexcept { return layout_dirty_; }
     [[nodiscard]] bool isVisualDirty() const noexcept { return visual_dirty_; }
     void clearVisualDirty() noexcept { visual_dirty_ = false; }
     [[nodiscard]] YGNodeRef yogaNode() const noexcept { return yg_node_; }

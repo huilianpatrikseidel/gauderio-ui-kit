@@ -94,7 +94,8 @@ HttpDownloadResult httpDownloadFile(std::string_view url,
             return res;
         }
 
-        const std::filesystem::path fspath = std::filesystem::u8path(dest_utf8_path);
+        const std::filesystem::path fspath(std::u8string_view(
+            reinterpret_cast<const char8_t*>(dest_utf8_path.data()), dest_utf8_path.size()));
         std::error_code ec;
         if (fspath.has_parent_path()) {
             std::filesystem::create_directories(fspath.parent_path(), ec);
@@ -110,17 +111,41 @@ HttpDownloadResult httpDownloadFile(std::string_view url,
         if (uaStr) [req setValue:uaStr forHTTPHeaderField:@"User-Agent"];
 
         dispatch_semaphore_t sem = dispatch_semaphore_create(0);
-        __block NSURL* tempLocation = nil;
         __block NSURLResponse* recResp = nil;
         __block NSError* recErr = nil;
+        __block int copiedStatus = 0;
+        __block uint64_t copiedBytes = 0;
+        __block std::string copyError;
+        const std::filesystem::path destCopy = fspath;
 
         NSURLSessionConfiguration* cfg = [NSURLSessionConfiguration ephemeralSessionConfiguration];
         NSURLSession* session = [NSURLSession sessionWithConfiguration:cfg];
         NSURLSessionDownloadTask* task = [session downloadTaskWithRequest:req
                                                         completionHandler:^(NSURL* location, NSURLResponse* response, NSError* error) {
-            tempLocation = location;
             recResp = response;
             recErr = error;
+            if (!error && [response isKindOfClass:[NSHTTPURLResponse class]]) {
+                copiedStatus = static_cast<int>([(NSHTTPURLResponse*)response statusCode]);
+                if (copiedStatus >= 200 && copiedStatus < 300 && location) {
+                    const char* tmpPath = [[location path] UTF8String];
+                    if (tmpPath) {
+                        std::error_code copyEc;
+                        std::filesystem::remove(destCopy, copyEc);
+                        const std::string_view tmpView(tmpPath);
+                        const std::filesystem::path srcPath(std::u8string_view(
+                            reinterpret_cast<const char8_t*>(tmpView.data()), tmpView.size()));
+                        std::filesystem::copy_file(srcPath, destCopy,
+                                                   std::filesystem::copy_options::overwrite_existing, copyEc);
+                        if (copyEc) {
+                            copyError = copyEc.message();
+                        } else {
+                            copiedBytes = std::filesystem::file_size(destCopy, copyEc);
+                        }
+                    } else {
+                        copyError = "Missing downloaded file";
+                    }
+                }
+            }
             dispatch_semaphore_signal(sem);
         }];
         [task resume];
@@ -140,32 +165,28 @@ HttpDownloadResult httpDownloadFile(std::string_view url,
         }
         [session finishTasksAndInvalidate];
 
-        if (res.cancelled) return res;
+        if (res.cancelled) {
+            std::filesystem::remove(fspath, ec);
+            return res;
+        }
         if (recErr) {
             res.error = [[recErr localizedDescription] UTF8String];
             return res;
         }
         if ([recResp isKindOfClass:[NSHTTPURLResponse class]]) {
             res.status_code = static_cast<int>([(NSHTTPURLResponse*)recResp statusCode]);
+        } else {
+            res.status_code = copiedStatus;
         }
-        if (res.status_code < 200 || res.status_code >= 300 || !tempLocation) {
+        if (res.status_code < 200 || res.status_code >= 300) {
             res.error = "HTTP " + std::to_string(res.status_code);
             return res;
         }
-
-        const char* tmpPath = [[tempLocation path] UTF8String];
-        if (!tmpPath) {
-            res.error = "Missing downloaded file";
+        if (!copyError.empty()) {
+            res.error = std::move(copyError);
             return res;
         }
-        std::filesystem::remove(fspath, ec);
-        std::filesystem::copy_file(std::filesystem::u8path(tmpPath), fspath,
-                                   std::filesystem::copy_options::overwrite_existing, ec);
-        if (ec) {
-            res.error = ec.message();
-            return res;
-        }
-        res.bytes_written = std::filesystem::file_size(fspath, ec);
+        res.bytes_written = copiedBytes;
         if (on_progress) on_progress(res.bytes_written, res.bytes_written);
     }
     return res;

@@ -113,10 +113,10 @@ Widget* EventRouter::hitTest(Widget* root, Vec2F point) {
     return hitTestNormal(root, point);
 }
 
-std::vector<Widget*> EventRouter::buildAncestorChain(Widget* target) {
-    std::vector<Widget*> chain;
+std::vector<WeakRef<Widget>> EventRouter::buildAncestorChain(Widget* target) {
+    std::vector<WeakRef<Widget>> chain;
     for (Widget* cur = target; cur != nullptr; cur = cur->parent()) {
-        chain.push_back(cur);
+        chain.push_back(cur->weakSelf());
     }
     std::reverse(chain.begin(), chain.end()); // root -> ... -> target
     return chain;
@@ -131,29 +131,42 @@ bool EventRouter::dispatchPointer(Widget* root, PointerEvent& ev) {
     // Hover Leave / Enter tracking
     Widget* prev_hover = hovered_.get();
     if (ev.kind == PointerEventKind::Move && target != prev_hover) {
+        WeakRef<Widget> next_hover = target ? target->weakSelf() : WeakRef<Widget>{};
         if (prev_hover) {
             PointerEvent leave_ev = ev;
             leave_ev.kind = PointerEventKind::Leave;
             leave_ev.phase = EventPhase::Target;
             prev_hover->onPointerEvent(leave_ev);
         }
-        hovered_ = target ? target->weakSelf() : WeakRef<Widget>{};
+        hovered_ = next_hover;
+        target = next_hover.get();
         if (target) {
             PointerEvent enter_ev = ev;
             enter_ev.kind = PointerEventKind::Enter;
             enter_ev.phase = EventPhase::Target;
             target->onPointerEvent(enter_ev);
+            target = next_hover.get();
         }
     }
 
     if (!target) {
         if (ev.kind == PointerEventKind::Down) focus_.clearFocus();
+        if (ev.kind == PointerEventKind::Up &&
+            (captured_button_ == PointerButton::None || ev.button == captured_button_)) {
+            releasePointerCapture();
+        }
         return false;
     }
 
+    const WeakRef<Widget> target_ref = target->weakSelf();
+    const bool release_capture_on_exit =
+        (ev.kind == PointerEventKind::Up &&
+         (captured_button_ == PointerButton::None || ev.button == captured_button_));
+
     if (ev.kind == PointerEventKind::Down) {
         if (ev.button == PointerButton::Left) {
-            captured_ = target->weakSelf();
+            captured_ = target_ref;
+            captured_button_ = PointerButton::Left;
         }
         Widget* focus_candidate = target;
         while (focus_candidate && !focus_candidate->isFocusable()) {
@@ -164,30 +177,41 @@ bool EventRouter::dispatchPointer(Widget* root, PointerEvent& ev) {
         } else {
             focus_.clearFocus();
         }
+        target = target_ref.get();
+        if (!target) return false;
     }
 
     const auto chain = buildAncestorChain(target);
     // 1. Capture Phase (root -> parent)
     for (size_t i = 0; i + 1 < chain.size(); ++i) {
+        Widget* w = chain[i].get();
+        if (!w) continue;
         ev.phase = EventPhase::Capture;
-        chain[i]->onPointerEvent(ev);
-        if (ev.stop_propagation) return ev.handled;
+        w->onPointerEvent(ev);
+        if (ev.stop_propagation) {
+            if (release_capture_on_exit) releasePointerCapture();
+            return ev.handled;
+        }
     }
     // 2. Target Phase
-    ev.phase = EventPhase::Target;
-    target->onPointerEvent(ev);
-    if (ev.stop_propagation) {
-        if (ev.kind == PointerEventKind::Up) captured_.reset();
-        return ev.handled;
+    if (Widget* cur_target = target_ref.get()) {
+        ev.phase = EventPhase::Target;
+        cur_target->onPointerEvent(ev);
+        if (ev.stop_propagation) {
+            if (release_capture_on_exit) releasePointerCapture();
+            return ev.handled;
+        }
     }
     // 3. Bubble Phase (parent -> root)
     for (size_t i = chain.size() - 1; i > 0; --i) {
+        Widget* w = chain[i - 1].get();
+        if (!w) continue;
         ev.phase = EventPhase::Bubble;
-        chain[i - 1]->onPointerEvent(ev);
+        w->onPointerEvent(ev);
         if (ev.stop_propagation) break;
     }
-    if (ev.kind == PointerEventKind::Up) {
-        captured_.reset();
+    if (release_capture_on_exit) {
+        releasePointerCapture();
     }
     return ev.handled;
 }
@@ -197,8 +221,10 @@ bool EventRouter::dispatchWheel(Widget* root, WheelEvent& ev) {
     if (!target) return false;
     const auto chain = buildAncestorChain(target);
     for (size_t i = chain.size(); i > 0; --i) {
+        Widget* w = chain[i - 1].get();
+        if (!w) continue;
         ev.phase = (i == chain.size()) ? EventPhase::Target : EventPhase::Bubble;
-        chain[i - 1]->onWheelEvent(ev);
+        w->onWheelEvent(ev);
         if (ev.stop_propagation) break;
     }
     return ev.handled;
@@ -254,17 +280,24 @@ bool EventRouter::dispatchKey(Widget* root, KeyEvent& ev) {
     if (!target) target = root;
     if (!target) return false;
     const auto chain = buildAncestorChain(target);
+    const WeakRef<Widget> target_ref = target->weakSelf();
     for (size_t i = 0; i + 1 < chain.size(); ++i) {
+        Widget* w = chain[i].get();
+        if (!w) continue;
         ev.phase = EventPhase::Capture;
-        chain[i]->onKeyEvent(ev);
+        w->onKeyEvent(ev);
         if (ev.stop_propagation) return ev.handled;
     }
-    ev.phase = EventPhase::Target;
-    target->onKeyEvent(ev);
-    if (ev.stop_propagation) return ev.handled;
+    if (Widget* cur_target = target_ref.get()) {
+        ev.phase = EventPhase::Target;
+        cur_target->onKeyEvent(ev);
+        if (ev.stop_propagation) return ev.handled;
+    }
     for (size_t i = chain.size() - 1; i > 0; --i) {
+        Widget* w = chain[i - 1].get();
+        if (!w) continue;
         ev.phase = EventPhase::Bubble;
-        chain[i - 1]->onKeyEvent(ev);
+        w->onKeyEvent(ev);
         if (ev.stop_propagation) break;
     }
     return ev.handled;
@@ -292,8 +325,10 @@ bool EventRouter::dispatchFileDrop(Widget* root, FileDropEvent& ev) {
     if (!target) return false;
     const auto chain = buildAncestorChain(target);
     for (size_t i = chain.size(); i > 0; --i) {
+        Widget* w = chain[i - 1].get();
+        if (!w) continue;
         ev.phase = (i == chain.size()) ? EventPhase::Target : EventPhase::Bubble;
-        chain[i - 1]->onFileDrop(ev);
+        w->onFileDrop(ev);
         if (ev.stop_propagation) break;
     }
     return ev.handled;

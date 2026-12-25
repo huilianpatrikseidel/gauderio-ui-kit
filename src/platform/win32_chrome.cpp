@@ -52,8 +52,9 @@ LRESULT CALLBACK guikChromeSubclassProc(HWND hwnd, UINT msg, WPARAM wParam, LPAR
                 const float scale = window->effectiveDpiScale();
                 const Vec2F logical{static_cast<float>(pt.x) / scale, static_cast<float>(pt.y) / scale};
 
-                // 1. 8-way resize borders when not maximized
-                if (!IsZoomed(hwnd) && window->chromeMode() == WindowChromeMode::CustomStandard) {
+                // 1. 8-way resize borders when not maximized and resizable
+                if (!IsZoomed(hwnd) && window->isResizable() &&
+                    window->chromeMode() == WindowChromeMode::CustomStandard) {
                     const LONG border = static_cast<LONG>(6.0f * scale);
                     const bool left   = pt.x < border;
                     const bool right  = pt.x >= (rc.right - border);
@@ -178,20 +179,19 @@ bool Win32WindowChrome::setTaskbarProgress(Window* window, TaskbarProgressState 
     HWND hwnd = static_cast<HWND>(window->nativeHandle());
     if (!hwnd) return false;
 
-    static ITaskbarList3* s_tb = nullptr;
-    if (!s_tb) {
-        CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
-        ITaskbarList3* tb = nullptr;
-        if (SUCCEEDED(CoCreateInstance(CLSID_TaskbarList, nullptr, CLSCTX_INPROC_SERVER,
-                                       IID_ITaskbarList3, reinterpret_cast<void**>(&tb))) && tb) {
-            if (SUCCEEDED(tb->HrInit())) {
-                s_tb = tb;
-            } else {
-                tb->Release();
-            }
-        }
+    const HRESULT co_hr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+    const bool need_uninit = SUCCEEDED(co_hr);
+    ITaskbarList3* tb = nullptr;
+    if (FAILED(CoCreateInstance(CLSID_TaskbarList, nullptr, CLSCTX_INPROC_SERVER,
+                                IID_ITaskbarList3, reinterpret_cast<void**>(&tb))) || !tb) {
+        if (need_uninit) CoUninitialize();
+        return false;
     }
-    if (!s_tb) return false;
+    if (FAILED(tb->HrInit())) {
+        tb->Release();
+        if (need_uninit) CoUninitialize();
+        return false;
+    }
 
     TBPFLAG flag = TBPF_NOPROGRESS;
     switch (state) {
@@ -201,11 +201,13 @@ bool Win32WindowChrome::setTaskbarProgress(Window* window, TaskbarProgressState 
         case TaskbarProgressState::Error:         flag = TBPF_ERROR; break;
         case TaskbarProgressState::Paused:        flag = TBPF_PAUSED; break;
     }
-    s_tb->SetProgressState(hwnd, flag);
+    tb->SetProgressState(hwnd, flag);
     if (state == TaskbarProgressState::Normal || state == TaskbarProgressState::Paused ||
         state == TaskbarProgressState::Error) {
-        s_tb->SetProgressValue(hwnd, completed, total);
+        tb->SetProgressValue(hwnd, completed, total);
     }
+    tb->Release();
+    if (need_uninit) CoUninitialize();
     return true;
 }
 

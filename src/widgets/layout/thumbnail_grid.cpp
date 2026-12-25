@@ -80,10 +80,8 @@ void ThumbnailGrid::recomputeGridMetrics() {
 
 int32_t ThumbnailGrid::indexOfId(uint64_t id) const noexcept {
     if (id == 0) return -1;
-    for (size_t i = 0; i < items_.size(); ++i) {
-        if (items_[i].id == id) return static_cast<int32_t>(i);
-    }
-    return -1;
+    const auto it = id_to_index_.find(id);
+    return (it != id_to_index_.end()) ? static_cast<int32_t>(it->second) : -1;
 }
 
 Vec2F ThumbnailGrid::screenToContent(Vec2F pos) const noexcept {
@@ -203,33 +201,42 @@ void ThumbnailGrid::applySelectionState(std::vector<uint64_t> ids, uint64_t prim
 
 void ThumbnailGrid::setItems(std::vector<ThumbnailItem> items) {
     items_ = std::move(items);
+    id_to_index_.clear();
+    id_to_index_.reserve(items_.size());
+    for (size_t i = 0; i < items_.size(); ++i) {
+        if (items_[i].id != 0) id_to_index_[items_[i].id] = i;
+    }
     last_vis_first_ = 0;
     last_vis_last_ = 0;
-    std::unordered_set<uint64_t> valid;
-    valid.reserve(items_.size());
-    for (const auto& it : items_) valid.insert(it.id);
+    drag_candidate_ = false;
+    marquee_selecting_ = false;
+    marquee_additive_ = false;
+    reorder_candidate_ = false;
+    reorder_dragging_ = false;
+    reorder_pending_collapse_id_ = 0;
+    reorder_moved_ids_.clear();
+    reorder_moved_set_.clear();
+    pre_drag_selection_.clear();
 
     std::vector<uint64_t> kept;
     kept.reserve(selected_ids_.size());
     for (uint64_t id : selected_ids_) {
-        if (valid.contains(id)) kept.push_back(id);
+        if (id_to_index_.contains(id)) kept.push_back(id);
     }
-    if (!valid.contains(anchor_id_)) anchor_id_ = 0;
-    const uint64_t kept_primary = valid.contains(selected_id_) ? selected_id_ : 0;
+    if (!id_to_index_.contains(anchor_id_)) anchor_id_ = 0;
+    const uint64_t kept_primary = id_to_index_.contains(selected_id_) ? selected_id_ : 0;
     applySelectionState(std::move(kept), kept_primary, false);
     recomputeGridMetrics();
     markVisualDirty();
 }
 
 void ThumbnailGrid::setItemTexture(uint64_t id, TextureHandle tex, Vec2I pixel_size) {
-    for (auto& it : items_) {
-        if (it.id == id) {
-            it.texture = tex;
-            if (pixel_size.x > 0 && pixel_size.y > 0) it.texture_size = pixel_size;
-            markVisualDirty();
-            return;
-        }
-    }
+    const int32_t idx = indexOfId(id);
+    if (idx < 0 || static_cast<size_t>(idx) >= items_.size()) return;
+    auto& it = items_[static_cast<size_t>(idx)];
+    it.texture = tex;
+    if (pixel_size.x > 0 && pixel_size.y > 0) it.texture_size = pixel_size;
+    markVisualDirty();
 }
 
 void ThumbnailGrid::setTileSize(float sz) {
@@ -368,6 +375,11 @@ bool ThumbnailGrid::commitReorder(const std::vector<uint64_t>& moved_ids, size_t
     for (const auto& m : moved_items) emitted_ids.push_back(m.id);
 
     items_ = std::move(reordered);
+    id_to_index_.clear();
+    id_to_index_.reserve(items_.size());
+    for (size_t i = 0; i < items_.size(); ++i) {
+        if (items_[i].id != 0) id_to_index_[items_[i].id] = i;
+    }
     recomputeGridMetrics();
     markVisualDirty();
     onItemsReordered.emit(emitted_ids, clamped_raw);
@@ -758,10 +770,20 @@ void ThumbnailGrid::onRender(DrawList& dl, const ThemeTokens& theme) {
     dl.pushClip(bounds_);
 
     const auto vis = computeVisibleRange();
-    if (vis.first_index != last_vis_first_ || vis.last_index != last_vis_last_) {
+    const bool vis_changed = (vis.first_index != last_vis_first_ || vis.last_index != last_vis_last_);
+    if (vis_changed) {
         last_vis_first_ = vis.first_index;
         last_vis_last_ = vis.last_index;
-        onVisibleRangeChanged.emit(vis.first_index, vis.last_index);
+        if (ctx_) {
+            const WeakRef<Widget> self = weakSelf();
+            const size_t f = vis.first_index;
+            const size_t l = vis.last_index;
+            ctx_->mainExecutor().post([self, f, l]() {
+                if (auto* grid = dynamic_cast<ThumbnailGrid*>(self.get())) {
+                    grid->onVisibleRangeChanged.emit(f, l);
+                }
+            });
+        }
     }
 
     const bool is_strip = (layout_mode_ == ThumbnailLayoutMode::Filmstrip);
@@ -941,6 +963,9 @@ void ThumbnailGrid::onRender(DrawList& dl, const ThemeTokens& theme) {
     }
 
     dl.popClip();
+    if (vis_changed && !ctx_) {
+        onVisibleRangeChanged.emit(vis.first_index, vis.last_index);
+    }
 }
 
 } // namespace gauderio::ui

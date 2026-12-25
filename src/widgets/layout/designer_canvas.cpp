@@ -77,7 +77,7 @@ DesignerCanvas::DragMode DesignerCanvas::hitResizeHandle(const RectF& r, Vec2F p
 
 void DesignerCanvas::onWheelEvent(WheelEvent& ev) {
     if (!bounds_.contains(ev.pos)) return;
-    if (hasMod(ev.mods, KeyMod::Ctrl)) {
+    if (hasMod(ev.mods, KeyMod::Primary) || hasMod(ev.mods, KeyMod::Ctrl)) {
         setZoom(zoom_ * (ev.scroll_delta.y > 0.0f ? 1.12f : 0.89f));
         ev.consume();
     }
@@ -213,7 +213,7 @@ void DesignerCanvas::onPointerEvent(PointerEvent& ev) {
             ev.consume();
             break;
         }
-    } else if (ev.kind == PointerEventKind::Up && dragging_id_ != 0) {
+    } else if (ev.kind == PointerEventKind::Up && ev.button == PointerButton::Left && dragging_id_ != 0) {
         for (const auto& it : items_) {
             if (it.id == dragging_id_) {
                 if (it.rect.x != drag_start_rect_.x || it.rect.y != drag_start_rect_.y ||

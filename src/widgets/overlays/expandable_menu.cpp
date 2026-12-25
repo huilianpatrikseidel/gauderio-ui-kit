@@ -281,10 +281,13 @@ void ExpandableMenu::onPointerEvent(PointerEvent& ev) {
         if (!sub_box.empty() && sub_box.contains(ev.pos)) {
             const int32_t sidx = hitSubmenuIndex(ev.pos);
             if (sidx >= 0 && open_submenu_index_ >= 0) {
+                const auto weak = weakSelf();
                 const auto sub_item = items_[static_cast<size_t>(open_submenu_index_)].submenu[static_cast<size_t>(sidx)];
                 if (sub_item.action) sub_item.action();
-                onItemTriggered.emit(sub_item.id);
-                close();
+                if (weak.get()) {
+                    onItemTriggered.emit(sub_item.id);
+                    if (weak.get()) close();
+                }
             }
             ev.consume();
             return;

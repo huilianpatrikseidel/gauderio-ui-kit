@@ -16,12 +16,21 @@ void encodeSdfDrawList(const DrawList& draw_list, int32_t surface_w, int32_t sur
                        std::vector<SdfVertex>& out_verts, std::vector<SdfBatch>& out_batches,
                        FrameStats& out_stats) {
     const auto t0 = std::chrono::steady_clock::now();
+    const float sc = std::max(0.5f, dpi_scale);
+    std::vector<SdfScissorRect> scissors;
+    bool retry_for_atlas_reset = false;
+    int encode_passes = 0;
+
+encode_again:
+    ++encode_passes;
+    retry_for_atlas_reset = false;
     out_verts.clear();
     out_batches.clear();
     out_verts.reserve(draw_list.size() * 6);
-
-    const float sc = std::max(0.5f, dpi_scale);
-    std::vector<SdfScissorRect> scissors;
+    out_stats.sdf_primitives = 0;
+    out_stats.glyph_quads = 0;
+    const uint64_t start_atlas_epoch = fonts.atlasEpoch();
+    scissors.clear();
     scissors.push_back({0, 0, std::max(1, surface_w), std::max(1, surface_h)});
 
     auto ensureBatch = [&](uint64_t tex_key) {
@@ -177,7 +186,8 @@ void encodeSdfDrawList(const DrawList& draw_list, int32_t surface_w, int32_t sur
                 const auto pal = deriveSplashPalette(
                     cmd.fill_color, static_cast<SplashBackdropPattern>(static_cast<uint8_t>(cmd.param_b)),
                     cmd.is_light_theme);
-                const Color c_pri = Color::fromLinear(pal.primary).withAlpha(cmd.is_light_theme ? 0.62f : 1.0f);
+                const float alpha = (cmd.is_light_theme ? 0.62f : 1.0f) * cmd.fill_color.a;
+                const Color c_pri = Color::fromLinear(pal.primary).withAlpha(alpha);
                 const Color c_ha = Color::fromLinear(pal.harmonic_a);
                 const Color c_hb = Color::fromLinear(pal.harmonic_b);
                 const float pat_id = static_cast<float>(std::max(0, static_cast<int>(pal.pattern) - 1));
@@ -201,6 +211,10 @@ void encodeSdfDrawList(const DrawList& draw_list, int32_t surface_w, int32_t sur
                 for (const auto& sg : run.glyphs) {
                     const auto* ag = fonts.getOrRasterizeGlyphByFace(
                         sg.face_idx, static_cast<int32_t>(std::round(px_size)), sg.glyph_id);
+                    if (fonts.atlasEpoch() != start_atlas_epoch && encode_passes < 2) {
+                        retry_for_atlas_reset = true;
+                        break;
+                    }
                     if (ag && ag->width > 0 && ag->height > 0) {
                         ++out_stats.glyph_quads;
                         const RectF gq{
@@ -241,6 +255,9 @@ void encodeSdfDrawList(const DrawList& draw_list, int32_t surface_w, int32_t sur
             }
             default:
                 break;
+        }
+        if (retry_for_atlas_reset) {
+            goto encode_again;
         }
     }
 

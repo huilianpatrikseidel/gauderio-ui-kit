@@ -21,15 +21,34 @@ using namespace detail;
 // 24. TreeView
 TreeView::TreeView(ApplicationContext* ctx) : SelectableListBase(ctx) {}
 
+void TreeView::rebuildVisibleIndices() {
+    visible_indices_.clear();
+    visible_indices_.reserve(nodes_.size());
+    int collapsed_depth = -1;
+    for (size_t i = 0; i < nodes_.size(); ++i) {
+        const auto& n = nodes_[i];
+        if (collapsed_depth >= 0) {
+            if (n.depth > collapsed_depth) continue;
+            collapsed_depth = -1;
+        }
+        visible_indices_.push_back(i);
+        if (n.expandable && !n.expanded) {
+            collapsed_depth = n.depth;
+        }
+    }
+    configureListMetrics(0.0f, 26.0f, visible_indices_.size());
+}
+
 void TreeView::setNodes(std::vector<TreeNode> nodes) {
     nodes_ = std::move(nodes);
-    configureListMetrics(0.0f, 26.0f, nodes_.size());
+    rebuildVisibleIndices();
     pruneSelectionToCurrentItems();
     markVisualDirty();
 }
 
 RowId TreeView::rowIdAtIndex(size_t idx) const {
-    return (idx < nodes_.size()) ? nodes_[idx].id : 0;
+    if (idx >= visible_indices_.size()) return 0;
+    return nodes_[visible_indices_[idx]].id;
 }
 
 void TreeView::onPrimaryRowChanged(RowId id, int64_t /*idx*/) {
@@ -39,13 +58,17 @@ void TreeView::onPrimaryRowChanged(RowId id, int64_t /*idx*/) {
 void TreeView::onPointerEvent(PointerEvent& ev) {
     if (ev.kind == PointerEventKind::Down && ev.button == PointerButton::Left) {
         const int64_t idx = rowIndexAtPoint(ev.pos);
-        if (idx >= 0 && static_cast<size_t>(idx) < nodes_.size()) {
-            auto& node = nodes_[static_cast<size_t>(idx)];
+        if (idx >= 0 && static_cast<size_t>(idx) < visible_indices_.size()) {
+            auto& node = nodes_[visible_indices_[static_cast<size_t>(idx)]];
             const float indent = 10.0f + static_cast<float>(node.depth) * 16.0f;
             if (node.expandable && ev.pos.x >= bounds_.x + indent - 4.0f &&
                 ev.pos.x <= bounds_.x + indent + 18.0f) {
                 node.expanded = !node.expanded;
+                rebuildVisibleIndices();
+                pruneSelectionToCurrentItems();
                 markVisualDirty();
+                ev.consume();
+                return;
             }
         }
     }
@@ -56,8 +79,8 @@ void TreeView::onRender(DrawList& dl, const ThemeTokens& theme) {
     dl.drawRoundedRect(bounds_, theme.radius.sm, theme.color.bg.surface_subtle, theme.color.border.subtle, 1.0f);
     dl.pushClip(bounds_);
     const auto vis = visibleRange(1);
-    for (size_t i = vis.first_index; i < vis.last_index; ++i) {
-        const auto& n = nodes_[i];
+    for (size_t i = vis.first_index; i < vis.last_index && i < visible_indices_.size(); ++i) {
+        const auto& n = nodes_[visible_indices_[i]];
         const float y = bounds_.y + itemOffsetY(i) - scroll_offset_.y;
         const RectF r{bounds_.x, y, bounds_.w, 26.0f};
         const bool sel = isRowSelected(n.id);

@@ -75,7 +75,8 @@ void CodeEditor::onWheelEvent(WheelEvent& ev) {
 
 void CodeEditor::onKeyEvent(KeyEvent& ev) {
     if (!ev.pressed) return;
-    if (hasMod(ev.mods, KeyMod::Ctrl) && ev.scancode == SDL_SCANCODE_C) {
+    if ((hasMod(ev.mods, KeyMod::Primary) || hasMod(ev.mods, KeyMod::Ctrl)) &&
+        ev.scancode == SDL_SCANCODE_C) {
         if (!source_.empty()) {
             SDL_SetClipboardText(source_.c_str());
         }

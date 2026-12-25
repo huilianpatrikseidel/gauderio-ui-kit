@@ -13,6 +13,16 @@ option(GUIK_BUILD_TESTS "Build guik_tests (Catch2 + WCAG + Golden Images)" ON)
 option(GUIK_BUILD_INNO_TOOLS "Build Windows Inno Setup real-time Splash DLL and token generator" ${WIN32})
 option(GUIK_ENABLE_LTO "Enable Link Time Optimization in Release builds" OFF)
 
+if(GUIK_ENABLE_LTO)
+    include(CheckIPOSupported)
+    check_ipo_supported(RESULT _guik_ipo_ok OUTPUT _guik_ipo_err)
+    if(_guik_ipo_ok)
+        set(CMAKE_INTERPROCEDURAL_OPTIMIZATION_RELEASE ON)
+    else()
+        message(WARNING "GUIK_ENABLE_LTO requested but IPO is not supported: ${_guik_ipo_err}")
+    endif()
+endif()
+
 # Place all EXEs and DLLs together in CMAKE_BINARY_DIR, and import/static libs in CMAKE_BINARY_DIR/lib
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")

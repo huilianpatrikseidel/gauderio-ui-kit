@@ -590,7 +590,7 @@ TEST_CASE("AppWindowShell::bootAsync handles success, errors, exceptions, and ca
     {
         guik::ApplicationContext app({.locale = "en-US", .headless = true});
         bool error_called = false;
-        guik::SplashWindow* received_splash = reinterpret_cast<guik::SplashWindow*>(0x1);
+        std::optional<guik::SplashWindow*> received_splash;
         std::string received_msg;
 
         guik::AsyncBootDesc desc;
@@ -613,7 +613,8 @@ TEST_CASE("AppWindowShell::bootAsync handles success, errors, exceptions, and ca
         REQUIRE(pumpUntil(app, [&]() { return handle.isFinished(); }));
         CHECK(error_called);
         CHECK(received_msg == "Boot failure pruned splash");
-        CHECK(received_splash == nullptr);
+        CHECK(received_splash.has_value());
+        CHECK(*received_splash == nullptr);
         CHECK(app.windows().windows().empty());
     }
 }

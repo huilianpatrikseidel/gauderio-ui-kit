@@ -25,7 +25,8 @@ WindowControls::WindowControls(ApplicationContext* ctx) : Control(ctx) {
 
 RectF WindowControls::minimizeButtonRect() const noexcept {
     if (!show_min_) return {};
-    return {bounds_.x, bounds_.y, bounds_.w / 3.0f, bounds_.h};
+    const int count = 1 + (show_min_ ? 1 : 0) + (show_max_ ? 1 : 0);
+    return {bounds_.x, bounds_.y, bounds_.w / static_cast<float>(count), bounds_.h};
 }
 
 RectF WindowControls::maximizeButtonRect() const noexcept {

@@ -7,6 +7,8 @@
 #include <cstdint>
 #include <vector>
 
+#include "guik/realtime_sync/latest_frame_mailbox.hpp"
+
 namespace gauderio::ui {
 
 inline constexpr int64_t kDefaultPpq = 960;
@@ -174,7 +176,8 @@ struct TransportState {
     uint64_t steady_time_ns{0};
 };
 
-/// Lock-free Seqlock holding the latest TransportState + smooth 60 FPS visual interpolation helper.
+/// Wait-free triple-buffered snapshot holding the latest TransportState + smooth 60 FPS interpolation.
+/// Backed by LatestFrameMailbox<TransportState> (zero data race / zero UB).
 class alignas(64) TransportSnapshot {
 public:
     static uint64_t nowSteadyNs() noexcept {
@@ -184,28 +187,21 @@ public:
                 .count());
     }
 
-    /// Producer thread writes atomically via seqlock (zero blocking for writer).
+    /// Producer thread writes atomically via wait-free triple buffer (zero blocking for writer).
     void publish(const TransportState& state) noexcept {
-        const uint64_t seq = seq_.load(std::memory_order_relaxed);
-        seq_.store(seq + 1, std::memory_order_release); // odd = writing
-        state_ = state;
-        if (state_.steady_time_ns == 0) {
-            state_.steady_time_ns = nowSteadyNs();
+        TransportState copy = state;
+        if (copy.steady_time_ns == 0) {
+            copy.steady_time_ns = nowSteadyNs();
         }
-        seq_.store(seq + 2, std::memory_order_release); // even = stable
+        mailbox_.publish(copy);
     }
 
-    /// UI thread reads a consistent copy without mutexes.
+    /// Consumer/UI thread reads the latest consistent copy without mutexes.
     [[nodiscard]] TransportState read() const noexcept {
-        TransportState copy{};
-        for (;;) {
-            const uint64_t s1 = seq_.load(std::memory_order_acquire);
-            if ((s1 & 1u) != 0) continue; // writer active
-            copy = state_;
-            std::atomic_thread_fence(std::memory_order_acquire);
-            const uint64_t s2 = seq_.load(std::memory_order_relaxed);
-            if (s1 == s2) return copy;
+        if (mailbox_.acquireLatest()) {
+            cached_state_ = mailbox_.readBuffer();
         }
+        return cached_state_;
     }
 
     /// Smoothly extrapolates visual playhead position at `now_ns` between sparse app callbacks.
@@ -222,12 +218,12 @@ public:
     }
 
     [[nodiscard]] uint64_t generation() const noexcept {
-        return seq_.load(std::memory_order_acquire) >> 1u;
+        return mailbox_.generation();
     }
 
 private:
-    std::atomic<uint64_t> seq_{0};
-    TransportState state_{};
+    mutable LatestFrameMailbox<TransportState> mailbox_{};
+    mutable TransportState cached_state_{};
 };
 
 } // namespace gauderio::ui

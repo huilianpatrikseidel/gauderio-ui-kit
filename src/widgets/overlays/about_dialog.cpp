@@ -452,9 +452,15 @@ void AboutDialog::onRender(DrawList& dl, const ThemeTokens& theme) {
                     theme.typography.size_sm, FontFamilyKind::UiSans,
                     active ? theme.typography.weight_semibold : theme.typography.weight_medium,
                     TextAlignH::Center, TextAlignV::Middle);
-        if (hov) slot_strip::drawHoverUnderline(dl, theme, sr, false, 24.0f);
+        if (hov) {
+            dl.pushOpacity(p);
+            slot_strip::drawHoverUnderline(dl, theme, sr, false, 24.0f);
+            dl.popOpacity();
+        }
     }
+    dl.pushOpacity(p);
     slot_strip::drawGlidingAccentIndicator(dl, theme, tab_r, 3, tab_indicator_pos_, false, 24.0f);
+    dl.popOpacity();
 
     // 3. Scrollable viewport
     const RectF body_r = bodyViewportRect(card);

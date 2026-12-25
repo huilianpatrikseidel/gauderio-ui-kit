@@ -18,6 +18,16 @@ using namespace detail;
 
 BottomSheet::BottomSheet(std::string title, ApplicationContext* ctx) : Overlay(ctx), title_(std::move(title)) {}
 
+void BottomSheet::onPointerEvent(PointerEvent& ev) {
+    if (!open_) return;
+    const RectF s{bounds_.x, bounds_.bottom() - sheet_h_, bounds_.w, sheet_h_};
+    if (ev.kind == PointerEventKind::Down && s.contains(ev.pos)) {
+        ev.consume();
+        return;
+    }
+    Overlay::onPointerEvent(ev);
+}
+
 void BottomSheet::onRender(DrawList& dl, const ThemeTokens& theme) {
     if (!open_) return;
     Overlay::onRender(dl, theme);

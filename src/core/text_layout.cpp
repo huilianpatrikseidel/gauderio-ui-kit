@@ -82,14 +82,23 @@ std::string elideLayoutTextTail(ApplicationContext* ctx,
     }
     const float dots_w = measureLayoutTextWidth(ctx, "...", fam, size_px, weight);
     const float target_w = std::max(0.0f, max_w - dots_w);
-    size_t cut = text.size();
-    while (cut > 0) {
-        cut = utf8PrevCharBoundary(text, cut);
-        if (measureLayoutTextWidth(ctx, text.substr(0, cut), fam, size_px, weight) <= target_w) {
-            break;
+    std::vector<size_t> bounds;
+    bounds.push_back(0);
+    for (size_t p = 0; p < text.size(); ) {
+        p = utf8NextCharBoundary(text, p);
+        bounds.push_back(p);
+    }
+    size_t lo = 0;
+    size_t hi = bounds.size() - 1;
+    while (lo < hi) {
+        const size_t mid = lo + (hi - lo + 1) / 2;
+        if (measureLayoutTextWidth(ctx, text.substr(0, bounds[mid]), fam, size_px, weight) <= target_w) {
+            lo = mid;
+        } else {
+            hi = mid - 1;
         }
     }
-    return std::string(text.substr(0, cut)) + "...";
+    return std::string(text.substr(0, bounds[lo])) + "...";
 }
 
 std::string elideLayoutTextMiddle(ApplicationContext* ctx,
@@ -107,27 +116,40 @@ std::string elideLayoutTextMiddle(ApplicationContext* ctx,
         return elideLayoutTextTail(ctx, text, max_w, fam, size_px, weight);
     }
     const float budget = max_w - dots_w;
-    // Keep ~45% at the end so file extensions remain visible.
-    const float right_budget = budget * 0.45f;
-    size_t right_start = text.size();
-    while (right_start > 0) {
-        const size_t prev = utf8PrevCharBoundary(text, right_start);
-        if (measureLayoutTextWidth(ctx, text.substr(prev), fam, size_px, weight) > right_budget) {
-            break;
-        }
-        right_start = prev;
+    std::vector<size_t> bounds;
+    bounds.push_back(0);
+    for (size_t p = 0; p < text.size(); ) {
+        p = utf8NextCharBoundary(text, p);
+        bounds.push_back(p);
     }
+    const size_t n = bounds.size() - 1;
+    // Keep ~45% at the end so file extensions remain visible (binary search suffix).
+    const float right_budget = budget * 0.45f;
+    size_t r_lo = 0;
+    size_t r_hi = n;
+    while (r_lo < r_hi) {
+        const size_t mid = r_lo + (r_hi - r_lo) / 2;
+        if (measureLayoutTextWidth(ctx, text.substr(bounds[mid]), fam, size_px, weight) <= right_budget) {
+            r_hi = mid;
+        } else {
+            r_lo = mid + 1;
+        }
+    }
+    const size_t right_idx = r_lo;
+    const size_t right_start = bounds[right_idx];
     const float right_w = measureLayoutTextWidth(ctx, text.substr(right_start), fam, size_px, weight);
     const float left_budget = std::max(0.0f, budget - right_w);
-    size_t left_end = 0;
-    while (left_end < right_start) {
-        const size_t next = utf8NextCharBoundary(text, left_end);
-        if (next > right_start ||
-            measureLayoutTextWidth(ctx, text.substr(0, next), fam, size_px, weight) > left_budget) {
-            break;
+    size_t l_lo = 0;
+    size_t l_hi = right_idx;
+    while (l_lo < l_hi) {
+        const size_t mid = l_lo + (l_hi - l_lo + 1) / 2;
+        if (measureLayoutTextWidth(ctx, text.substr(0, bounds[mid]), fam, size_px, weight) <= left_budget) {
+            l_lo = mid;
+        } else {
+            l_hi = mid - 1;
         }
-        left_end = next;
     }
+    const size_t left_end = bounds[l_lo];
     if (left_end == 0 && right_start == text.size()) {
         return elideLayoutTextTail(ctx, text, max_w, fam, size_px, weight);
     }

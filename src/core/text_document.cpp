@@ -237,8 +237,14 @@ void TextDocument::insertUtf8(std::string_view utf8) {
     const size_t lo = selection_.minPos();
     const size_t hi = selection_.maxPos();
     next.replace(lo, hi - lo, filtered);
-    if (max_length_ > 0 && next.size() > max_length_) {
-        return;
+    if (max_length_ > 0) {
+        size_t graphemes = 0;
+        size_t pos = 0;
+        while (pos < next.size()) {
+            pos = unicode::nextGraphemeBoundary(next, pos);
+            ++graphemes;
+            if (graphemes > max_length_) return;
+        }
     }
     const size_t new_caret = lo + filtered.size();
 
@@ -283,9 +289,22 @@ void TextDocument::deleteBackward() {
         return;
     }
     if (selection_.end == 0) return;
+    const std::string old_text = text_;
+    const TextRange old_sel = selection_;
     const size_t prev = unicode::prevGraphemeBoundary(text_, selection_.end);
-    selection_ = {prev, selection_.end};
-    deleteSelection();
+    std::string next = text_;
+    next.erase(prev, selection_.end - prev);
+    undo_.push(std::make_unique<LambdaCommand>(
+        "Delete backward",
+        [this, next, prev]() {
+            text_ = next;
+            selection_ = {prev, prev};
+        },
+        [this, old_text, old_sel]() {
+            text_ = old_text;
+            selection_ = old_sel;
+        }));
+    notifyActivity();
 }
 
 void TextDocument::deleteForward() {
@@ -294,9 +313,22 @@ void TextDocument::deleteForward() {
         return;
     }
     if (selection_.end >= text_.size()) return;
-    const size_t next = unicode::nextGraphemeBoundary(text_, selection_.end);
-    selection_ = {selection_.end, next};
-    deleteSelection();
+    const std::string old_text = text_;
+    const TextRange old_sel = selection_;
+    const size_t nxt = unicode::nextGraphemeBoundary(text_, selection_.end);
+    std::string next = text_;
+    next.erase(selection_.end, nxt - selection_.end);
+    undo_.push(std::make_unique<LambdaCommand>(
+        "Delete forward",
+        [this, next, caret = selection_.end]() {
+            text_ = next;
+            selection_ = {caret, caret};
+        },
+        [this, old_text, old_sel]() {
+            text_ = old_text;
+            selection_ = old_sel;
+        }));
+    notifyActivity();
 }
 
 void TextDocument::moveCaretLeft(bool extend) {

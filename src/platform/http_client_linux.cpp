@@ -9,12 +9,31 @@
 #include <algorithm>
 #include <filesystem>
 #include <fstream>
+#include <mutex>
 
 namespace gauderio::ui {
 
 #ifdef GUIK_HAVE_CURL
 
 namespace {
+
+void ensureCurlGlobalInit() {
+    static std::once_flag once;
+    std::call_once(once, []() { ::curl_global_init(CURL_GLOBAL_DEFAULT); });
+}
+
+void restrictCurlProtocols(CURL* curl) {
+#if defined(CURLOPT_PROTOCOLS_STR)
+    curl_easy_setopt(curl, CURLOPT_PROTOCOLS_STR, "http,https");
+#elif defined(CURLOPT_PROTOCOLS)
+    curl_easy_setopt(curl, CURLOPT_PROTOCOLS, CURLPROTO_HTTP | CURLPROTO_HTTPS);
+#endif
+#if defined(CURLOPT_REDIR_PROTOCOLS_STR)
+    curl_easy_setopt(curl, CURLOPT_REDIR_PROTOCOLS_STR, "http,https");
+#elif defined(CURLOPT_REDIR_PROTOCOLS)
+    curl_easy_setopt(curl, CURLOPT_REDIR_PROTOCOLS, CURLPROTO_HTTP | CURLPROTO_HTTPS);
+#endif
+}
 
 size_t curlMemWrite(void* ptr, size_t size, size_t nmemb, void* userdata) {
     const size_t n = size * nmemb;
@@ -61,6 +80,7 @@ int curlXferProgress(void* clientp, curl_off_t dltotal, curl_off_t dlnow,
 
 HttpResponse httpGet(std::string_view url, const HttpRequestOptions& opts) {
     HttpResponse resp;
+    ensureCurlGlobalInit();
     CURL* curl = curl_easy_init();
     if (!curl) {
         resp.error = "curl_easy_init failed";
@@ -69,6 +89,7 @@ HttpResponse httpGet(std::string_view url, const HttpRequestOptions& opts) {
 
     std::pair<std::vector<uint8_t>*, size_t> sink{&resp.body, opts.max_memory_bytes};
     const std::string urlStr(url);
+    restrictCurlProtocols(curl);
     curl_easy_setopt(curl, CURLOPT_URL, urlStr.c_str());
     curl_easy_setopt(curl, CURLOPT_USERAGENT,
                      opts.user_agent.empty() ? "GauderioUIKit/1.0" : opts.user_agent.c_str());
@@ -107,6 +128,7 @@ HttpDownloadResult httpDownloadFile(std::string_view url,
         return res;
     }
 
+    ensureCurlGlobalInit();
     CURL* curl = curl_easy_init();
     if (!curl) {
         res.error = "curl_easy_init failed";
@@ -129,6 +151,7 @@ HttpDownloadResult httpDownloadFile(std::string_view url,
 
     FileWriteCtx ctx{&ofs, 0, std::move(on_progress), cancel, false};
     const std::string urlStr(url);
+    restrictCurlProtocols(curl);
     curl_easy_setopt(curl, CURLOPT_URL, urlStr.c_str());
     curl_easy_setopt(curl, CURLOPT_USERAGENT,
                      opts.user_agent.empty() ? "GauderioUIKit/1.0" : opts.user_agent.c_str());

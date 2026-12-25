@@ -48,7 +48,8 @@ void RadioButton::setSelected(bool s, bool emit_signal) {
 
 void RadioButton::onPointerEvent(PointerEvent& ev) {
     InputControl::onPointerEvent(ev);
-    if (enabled_ && !read_only_ && ev.kind == PointerEventKind::Up && ev.button == PointerButton::Left) {
+    if (enabled_ && !read_only_ && ev.kind == PointerEventKind::Up &&
+        ev.button == PointerButton::Left && bounds_.contains(ev.pos)) {
         setSelected(true, true);
         ev.consume();
     }

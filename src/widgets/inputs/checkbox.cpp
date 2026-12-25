@@ -47,7 +47,8 @@ void Checkbox::setCheckState(CheckState s, bool emit_signal) {
 
 void Checkbox::onPointerEvent(PointerEvent& ev) {
     InputControl::onPointerEvent(ev);
-    if (enabled_ && !read_only_ && ev.kind == PointerEventKind::Up && ev.button == PointerButton::Left) {
+    if (enabled_ && !read_only_ && ev.kind == PointerEventKind::Up &&
+        ev.button == PointerButton::Left && bounds_.contains(ev.pos)) {
         setCheckState(state_ == CheckState::Checked ? CheckState::Unchecked : CheckState::Checked, true);
         ev.consume();
     }

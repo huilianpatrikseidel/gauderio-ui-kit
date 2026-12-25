@@ -11,11 +11,13 @@ namespace {
 
 struct FolderDialogContext {
     ApplicationContext* ctx{nullptr};
+    std::shared_ptr<std::atomic<bool>> alive;
     std::function<void(std::string)> callback;
 };
 
 struct FilesDialogContext {
     ApplicationContext* ctx{nullptr};
+    std::shared_ptr<std::atomic<bool>> alive;
     std::function<void(std::vector<std::string>)> callback;
     std::vector<FileDialogFilter> owned_filters;
     std::vector<SDL_DialogFileFilter> sdl_filters;
@@ -23,6 +25,7 @@ struct FilesDialogContext {
 
 struct SaveFileDialogContext {
     ApplicationContext* ctx{nullptr};
+    std::shared_ptr<std::atomic<bool>> alive;
     std::function<void(std::string)> callback;
     std::vector<FileDialogFilter> owned_filters;
     std::vector<SDL_DialogFileFilter> sdl_filters;
@@ -31,10 +34,13 @@ struct SaveFileDialogContext {
 void SDLCALL folderDialogCallback(void* userdata, const char* const* filelist, int /*filter*/) {
     std::unique_ptr<FolderDialogContext> data(static_cast<FolderDialogContext*>(userdata));
     if (!data || !data->ctx || !data->callback) return;
+    if (!data->alive || !data->alive->load(std::memory_order_acquire)) return;
     if (!filelist || !filelist[0] || filelist[0][0] == '\0') return;
     std::string chosen(filelist[0]);
     auto cb = std::move(data->callback);
-    data->ctx->post([cb = std::move(cb), chosen = std::move(chosen)]() mutable {
+    auto alive = data->alive;
+    data->ctx->post([alive = std::move(alive), cb = std::move(cb), chosen = std::move(chosen)]() mutable {
+        if (!alive || !alive->load(std::memory_order_acquire)) return;
         cb(std::move(chosen));
     });
 }
@@ -42,6 +48,7 @@ void SDLCALL folderDialogCallback(void* userdata, const char* const* filelist, i
 void SDLCALL filesDialogCallback(void* userdata, const char* const* filelist, int /*filter*/) {
     std::unique_ptr<FilesDialogContext> data(static_cast<FilesDialogContext*>(userdata));
     if (!data || !data->ctx || !data->callback) return;
+    if (!data->alive || !data->alive->load(std::memory_order_acquire)) return;
     if (!filelist || !filelist[0]) return;
     std::vector<std::string> chosen;
     for (int i = 0; filelist[i] != nullptr; ++i) {
@@ -51,7 +58,9 @@ void SDLCALL filesDialogCallback(void* userdata, const char* const* filelist, in
     }
     if (chosen.empty()) return;
     auto cb = std::move(data->callback);
-    data->ctx->post([cb = std::move(cb), chosen = std::move(chosen)]() mutable {
+    auto alive = data->alive;
+    data->ctx->post([alive = std::move(alive), cb = std::move(cb), chosen = std::move(chosen)]() mutable {
+        if (!alive || !alive->load(std::memory_order_acquire)) return;
         cb(std::move(chosen));
     });
 }
@@ -59,10 +68,13 @@ void SDLCALL filesDialogCallback(void* userdata, const char* const* filelist, in
 void SDLCALL saveFileDialogCallback(void* userdata, const char* const* filelist, int /*filter*/) {
     std::unique_ptr<SaveFileDialogContext> data(static_cast<SaveFileDialogContext*>(userdata));
     if (!data || !data->ctx || !data->callback) return;
+    if (!data->alive || !data->alive->load(std::memory_order_acquire)) return;
     if (!filelist || !filelist[0] || filelist[0][0] == '\0') return;
     std::string chosen(filelist[0]);
     auto cb = std::move(data->callback);
-    data->ctx->post([cb = std::move(cb), chosen = std::move(chosen)]() mutable {
+    auto alive = data->alive;
+    data->ctx->post([alive = std::move(alive), cb = std::move(cb), chosen = std::move(chosen)]() mutable {
+        if (!alive || !alive->load(std::memory_order_acquire)) return;
         cb(std::move(chosen));
     });
 }
@@ -73,10 +85,14 @@ void FileDialogs::openFolder(ApplicationContext& ctx,
                              Window* parent,
                              std::string default_location,
                              std::function<void(std::string)> on_selected) {
-    auto* data = new FolderDialogContext{&ctx, std::move(on_selected)};
+    if (!on_selected || ctx.config().headless) return;
+    auto data = std::make_unique<FolderDialogContext>();
+    data->ctx = &ctx;
+    data->alive = ctx.aliveToken();
+    data->callback = std::move(on_selected);
     SDL_Window* sdl_win = parent ? parent->sdlWindow() : nullptr;
     const char* loc = default_location.empty() ? nullptr : default_location.c_str();
-    SDL_ShowOpenFolderDialog(folderDialogCallback, data, sdl_win, loc, false);
+    SDL_ShowOpenFolderDialog(folderDialogCallback, data.release(), sdl_win, loc, false);
 }
 
 void FileDialogs::openFiles(ApplicationContext& ctx,
@@ -85,8 +101,10 @@ void FileDialogs::openFiles(ApplicationContext& ctx,
                             bool allow_many,
                             std::string default_location,
                             std::function<void(std::vector<std::string>)> on_selected) {
-    auto* data = new FilesDialogContext{};
+    if (!on_selected || ctx.config().headless) return;
+    auto data = std::make_unique<FilesDialogContext>();
     data->ctx = &ctx;
+    data->alive = ctx.aliveToken();
     data->callback = std::move(on_selected);
     data->owned_filters = std::move(filters);
     data->sdl_filters.reserve(data->owned_filters.size());
@@ -95,7 +113,7 @@ void FileDialogs::openFiles(ApplicationContext& ctx,
     }
     SDL_Window* sdl_win = parent ? parent->sdlWindow() : nullptr;
     const char* loc = default_location.empty() ? nullptr : default_location.c_str();
-    SDL_ShowOpenFileDialog(filesDialogCallback, data, sdl_win,
+    SDL_ShowOpenFileDialog(filesDialogCallback, data.release(), sdl_win,
                            data->sdl_filters.empty() ? nullptr : data->sdl_filters.data(),
                            static_cast<int>(data->sdl_filters.size()),
                            loc, allow_many);
@@ -109,6 +127,7 @@ void FileDialogs::saveFile(ApplicationContext& ctx,
     if (!on_selected || ctx.config().headless) return;
     auto data = std::make_unique<SaveFileDialogContext>();
     data->ctx = &ctx;
+    data->alive = ctx.aliveToken();
     data->callback = std::move(on_selected);
     data->owned_filters.reserve(filters.size());
     for (auto& f : filters) {

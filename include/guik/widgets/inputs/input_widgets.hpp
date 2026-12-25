@@ -106,11 +106,6 @@ public:
     Signal<bool> onValueCommitted;
 
 protected:
-    void resolveButtonColors(const ThemeTokens& theme, Color& bg, Color& fg,
-                             Color& border, float& border_w) const noexcept;
-    void drawButtonFrame(DrawList& dl, const ThemeTokens& theme, RectF rect,
-                         CornerRadii radii) const;
-
     std::string label_;
     bool checked_{false};
     float check_progress_{0.0f};

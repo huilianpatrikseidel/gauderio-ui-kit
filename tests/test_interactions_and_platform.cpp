@@ -604,6 +604,7 @@ TEST_CASE("ThumbnailGrid virtualizes O(visible) items, handles O(1) click, and u
 
     guik::DrawList dl;
     grid->onRender(dl, app.tokens());
+    app.pumpOnce(0.0f); // Deliver deferred onVisibleRangeChanged safely outside onRender()
     // With 440px width and 100+8 cell stride -> 4 columns, ~3 rows visible (~12 items), far fewer than 2000!
     CHECK(vis_first == 0);
     CHECK(vis_last > 0);

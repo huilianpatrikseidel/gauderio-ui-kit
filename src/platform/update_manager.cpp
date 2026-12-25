@@ -8,6 +8,7 @@
 #include <cctype>
 #include <charconv>
 #include <filesystem>
+#include <sstream>
 #include <nlohmann/json.hpp>
 
 namespace gauderio::ui {
@@ -37,6 +38,48 @@ std::string sanitizeFilenameComponent(std::string_view s) {
         }
     }
     return out.empty() ? std::string("update") : out;
+}
+
+bool isValidSha256Hex(std::string_view s) noexcept {
+    if (s.size() != 64) return false;
+    for (char c : s) {
+        const bool hex = (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
+        if (!hex) return false;
+    }
+    return true;
+}
+
+bool isAllowedUpdateUrl(std::string_view url) noexcept {
+    const std::string lower = toLowerAscii(url);
+    if (lower.rfind("https://", 0) == 0 && url.size() > 8) {
+        return true;
+    }
+    // Permit plain HTTP strictly on loopback hosts for hermetic local test servers.
+    if (lower.rfind("http://127.0.0.1", 0) == 0 ||
+        lower.rfind("http://localhost", 0) == 0 ||
+        lower.rfind("http://[::1]", 0) == 0) {
+        return true;
+    }
+    return false;
+}
+
+std::string sanitizeInstallerArgs(std::string_view raw) {
+    std::string result;
+    std::istringstream iss{std::string(raw)};
+    std::string tok;
+    while (iss >> tok) {
+        const std::string up = [&]() {
+            std::string t = tok;
+            for (char& ch : t) ch = static_cast<char>(std::toupper(static_cast<unsigned char>(ch)));
+            return t;
+        }();
+        if (up == "/SILENT" || up == "/VERYSILENT" || up == "/NORESTART" ||
+            up == "/SUPPRESSMSGBOXES" || up == "/CLOSEAPPLICATIONS" || up == "/RESTARTAPPLICATIONS") {
+            if (!result.empty()) result.push_back(' ');
+            result += up;
+        }
+    }
+    return result.empty() ? std::string("/SILENT /CLOSEAPPLICATIONS /RESTARTAPPLICATIONS") : result;
 }
 
 UpdateAssetInfo parseAssetNode(const nlohmann::json& obj) {
@@ -252,6 +295,13 @@ void UpdateManager::checkForUpdates(bool silent) {
         }
         return;
     }
+    if (!isAllowedUpdateUrl(cfg_.manifest_url)) {
+        if (!silent) {
+            last_error_ = "Update manifest URL must use HTTPS";
+            transitionState(UpdateState::Error);
+        }
+        return;
+    }
 
     last_error_.clear();
     transitionState(UpdateState::Checking);
@@ -330,6 +380,16 @@ void UpdateManager::startDownloadAndInstall() {
     const UpdateAssetInfo* asset = currentPlatformAsset();
     if (!asset || asset->url.empty()) {
         last_error_ = "No downloadable package available for this platform";
+        transitionState(UpdateState::Error);
+        return;
+    }
+    if (!isAllowedUpdateUrl(asset->url)) {
+        last_error_ = "Update package URL must use HTTPS";
+        transitionState(UpdateState::Error);
+        return;
+    }
+    if (!isValidSha256Hex(asset->sha256)) {
+        last_error_ = "Update manifest is missing a valid SHA-256 checksum";
         transitionState(UpdateState::Error);
         return;
     }
@@ -418,7 +478,7 @@ void UpdateManager::startDownloadAndInstall() {
             return;
         }
 
-        if (!expectedSha.empty() && actualSha != expectedSha) {
+        if (actualSha != expectedSha) {
             std::error_code ec;
             std::filesystem::remove(utf8ToFsPath(destUtf8), ec);
             app_.post([this, alive]() {
@@ -433,9 +493,7 @@ void UpdateManager::startDownloadAndInstall() {
             if (!alive || !alive->load(std::memory_order_acquire)) return;
             transitionState(UpdateState::Installing);
 #if defined(_WIN32)
-            const std::string effectiveArgs = instArgs.empty()
-                ? std::string("/SILENT /CLOSEAPPLICATIONS /RESTARTAPPLICATIONS")
-                : instArgs;
+            const std::string effectiveArgs = sanitizeInstallerArgs(instArgs);
             if (!Platform::launchInstallerAndDetach(destUtf8, effectiveArgs)) {
                 last_error_ = "Failed to launch installer";
                 transitionState(UpdateState::Error);

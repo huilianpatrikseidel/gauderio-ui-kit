@@ -509,22 +509,31 @@ ShowcaseUi buildShowcaseUi(guik::ApplicationContext& app, guik::Window* win, Vis
             .size = {548, 304},
         });
         sp->postProgress(0.18f, "Inicializando shader procedural OKLCH...", "sdf_splash_bg");
+        const auto sp_alive = sp->aliveToken();
         app.taskPool().submitTask(
             guik::TaskPriority::High, "Preview Splash",
-            [sp](const guik::CancellationToken& tok, auto) {
+            [sp, sp_alive](const guik::CancellationToken& tok, auto) {
                 using namespace std::chrono_literals;
-                if (tok.isCancelled()) return;
+                if (tok.isCancelled() || !sp_alive->load(std::memory_order_acquire)) return;
                 std::this_thread::sleep_for(650ms);
-                sp->postProgress(0.52f, "Carregando bibliotecas de samples (42/68)...", "sample_library_index");
-                if (tok.isCancelled()) return;
+                if (sp_alive->load(std::memory_order_acquire)) {
+                    sp->postProgress(0.52f, "Carregando bibliotecas de samples (42/68)...", "sample_library_index");
+                }
+                if (tok.isCancelled() || !sp_alive->load(std::memory_order_acquire)) return;
                 std::this_thread::sleep_for(650ms);
-                sp->postProgress(0.84f, "Preparando KeyZoneEditor & VirtualKeyboard...", "guik_widgets_music");
-                if (tok.isCancelled()) return;
+                if (sp_alive->load(std::memory_order_acquire)) {
+                    sp->postProgress(0.84f, "Preparando KeyZoneEditor & VirtualKeyboard...", "guik_widgets_music");
+                }
+                if (tok.isCancelled() || !sp_alive->load(std::memory_order_acquire)) return;
                 std::this_thread::sleep_for(550ms);
-                sp->postProgress(1.0f, "Pronto!", "ready");
+                if (sp_alive->load(std::memory_order_acquire)) {
+                    sp->postProgress(1.0f, "Pronto!", "ready");
+                }
                 std::this_thread::sleep_for(250ms);
             },
-            [sp]() { sp->finishAndClose(true); });
+            [sp, sp_alive]() {
+                if (sp_alive->load(std::memory_order_acquire)) sp->finishAndClose(true);
+            });
     });
 
     auto* json_card = ui.ws_settings->emplaceChild<guik::Card>("JSON THEME EXPORT & TELEMETRIA", &app);

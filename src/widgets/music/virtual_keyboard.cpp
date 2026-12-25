@@ -116,14 +116,30 @@ void VirtualKeyboard::onPointerEvent(PointerEvent& ev) {
             setNoteActive(static_cast<uint8_t>(n), vel, true);
             ev.consume();
         }
-    } else if (ev.kind == PointerEventKind::Up && dragging_note_ >= 0) {
+    } else if (ev.kind == PointerEventKind::Up && ev.button == PointerButton::Left && dragging_note_ >= 0) {
         setNoteActive(static_cast<uint8_t>(dragging_note_), 0.0f, true);
         dragging_note_ = -1;
         ev.consume();
     }
 }
 
+void VirtualKeyboard::onFocusChanged(bool focused, bool focus_visible) {
+    Control::onFocusChanged(focused, focus_visible);
+    if (!focused) {
+        dragging_note_ = -1;
+        for (uint8_t n = 0; n < 128; ++n) {
+            if (active_vel_[n] > 0.0f) {
+                setNoteActive(n, 0.0f, true);
+            }
+        }
+    }
+}
+
 void VirtualKeyboard::onKeyEvent(KeyEvent& ev) {
+    if (ev.repeat) {
+        ev.consume();
+        return;
+    }
     // Physical SDL_Scancode QWERTY row -> chromatic octave (works on ABNT2/US/AZERTY!)
     static constexpr std::pair<uint32_t, uint8_t> kMap[] = {
         {SDL_SCANCODE_A, 0}, {SDL_SCANCODE_W, 1}, {SDL_SCANCODE_S, 2}, {SDL_SCANCODE_E, 3},
