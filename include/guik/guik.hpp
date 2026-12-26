@@ -30,8 +30,10 @@
 #include "guik/platform/win32_chrome.hpp"
 #include "guik/platform/file_dialogs.hpp"
 #include "guik/platform/plugin_view.hpp"
+#include "guik/platform/thumbnail_provider.hpp"
 
 #include "guik/widgets/layout/layout_widgets.hpp"
+#include "guik/widgets/layout/async_thumbnail_cache.hpp"
 #include "guik/widgets/layout/selectable_list_base.hpp"
 #include "guik/widgets/layout/node_graph_canvas.hpp"
 #include "guik/widgets/layout/workspace_dock_layout.hpp"

@@ -1,3 +1,4 @@
+#include "guik/widgets/layout/async_thumbnail_cache.hpp"
 #include "guik/widgets/layout/layout_widgets.hpp"
 #include "guik/core/application.hpp"
 #include "guik/core/slot_strip.hpp"
@@ -22,6 +23,104 @@ using namespace detail;
 ThumbnailGrid::ThumbnailGrid(ApplicationContext* ctx) : VirtualScrollView(ctx) {
     clip_children_ = true;
     auto_content_size_ = false;
+}
+
+ThumbnailGrid::~ThumbnailGrid() {
+    if (thumb_cache_) {
+        thumb_cache_->detachGrid(this);
+        thumb_cache_ = nullptr;
+    }
+}
+
+std::string ThumbnailGrid::effectiveThumbKey(const ThumbnailItem& item) {
+    return item.thumbnail_key.empty() ? item.thumbnail_path : item.thumbnail_key;
+}
+
+void ThumbnailGrid::setThumbnailCache(AsyncThumbnailCache* cache) {
+    if (thumb_cache_ == cache) return;
+    if (thumb_cache_) thumb_cache_->detachGrid(this);
+    thumb_cache_ = cache;
+    if (thumb_cache_) {
+        thumb_cache_->attachGrid(this);
+        for (auto& it : items_) {
+            const std::string key = effectiveThumbKey(it);
+            if (!key.empty()) {
+                const auto hit = thumb_cache_->lookup(key);
+                if (hit.texture != 0) {
+                    it.texture = hit.texture;
+                    it.texture_size = hit.pixel_size;
+                }
+            }
+        }
+        const auto vis = computeVisibleRange();
+        requestRangeFromCache(vis.first_index, vis.last_index);
+    }
+    markVisualDirty();
+}
+
+void ThumbnailGrid::applyCachedThumbnail(std::string_view key, uint64_t id,
+                                         TextureHandle tex, Vec2I pixel_size) {
+    const int32_t idx = indexOfId(id);
+    if (idx >= 0 && static_cast<size_t>(idx) < items_.size()) {
+        auto& it = items_[static_cast<size_t>(idx)];
+        const std::string eff = effectiveThumbKey(it);
+        if (key.empty() || eff == key) {
+            it.texture = tex;
+            it.texture_size = pixel_size;
+            markVisualDirty();
+            return;
+        }
+    }
+    if (!key.empty()) {
+        bool changed = false;
+        for (auto& it : items_) {
+            if (effectiveThumbKey(it) == key) {
+                it.texture = tex;
+                it.texture_size = pixel_size;
+                changed = true;
+            }
+        }
+        if (changed) markVisualDirty();
+    }
+}
+
+void ThumbnailGrid::appendActiveThumbnailKeys(std::unordered_set<std::string>& out_keys) const {
+    if (items_.empty()) return;
+    const auto vis = computeVisibleRange();
+    const size_t overscan = thumb_cache_ ? thumb_cache_->config().overscan_items : 0;
+    const size_t first = (vis.first_index > overscan) ? (vis.first_index - overscan) : 0;
+    const size_t last = std::min(items_.size(), vis.last_index + overscan);
+    for (size_t i = first; i < last; ++i) {
+        const std::string key = effectiveThumbKey(items_[i]);
+        if (!key.empty()) out_keys.insert(key);
+    }
+}
+
+void ThumbnailGrid::requestRangeFromCache(size_t first, size_t last) {
+    if (!thumb_cache_ || items_.empty()) return;
+    const size_t overscan = thumb_cache_->config().overscan_items;
+    const size_t lo = (first > overscan) ? (first - overscan) : 0;
+    const size_t hi = std::min(items_.size(), last + overscan);
+    float dpi = 1.0f;
+    if (ctx_ && !ctx_->windows().windows().empty() && ctx_->windows().windows().front()) {
+        dpi = ctx_->windows().windows().front()->effectiveDpiScale();
+    }
+    const int32_t dim = thumb_cache_->targetThumbPx(cell_w_, cell_h_, dpi);
+    // Request visible items with high priority (LIFO: push from end to start so `first` pops first).
+    for (size_t i = hi; i > lo; --i) {
+        const auto& it = items_[i - 1];
+        const std::string key = effectiveThumbKey(it);
+        if (key.empty() || it.texture != 0) continue;
+        const bool is_vis = ((i - 1) >= first && (i - 1) < last);
+        ThumbnailRequest req{};
+        req.key = key;
+        req.file_path = it.thumbnail_path;
+        req.max_width = dim;
+        req.max_height = dim;
+        req.user_id = it.id;
+        req.sub_index = it.thumbnail_sub_index;
+        thumb_cache_->request(req, is_vis);
+    }
 }
 
 void ThumbnailGrid::setLayoutMode(ThumbnailLayoutMode mode) {
@@ -205,6 +304,16 @@ void ThumbnailGrid::setItems(std::vector<ThumbnailItem> items) {
     id_to_index_.reserve(items_.size());
     for (size_t i = 0; i < items_.size(); ++i) {
         if (items_[i].id != 0) id_to_index_[items_[i].id] = i;
+        if (thumb_cache_ && items_[i].texture == 0) {
+            const std::string key = effectiveThumbKey(items_[i]);
+            if (!key.empty()) {
+                const auto hit = thumb_cache_->lookup(key);
+                if (hit.texture != 0) {
+                    items_[i].texture = hit.texture;
+                    items_[i].texture_size = hit.pixel_size;
+                }
+            }
+        }
     }
     last_vis_first_ = 0;
     last_vis_last_ = 0;
@@ -227,6 +336,11 @@ void ThumbnailGrid::setItems(std::vector<ThumbnailItem> items) {
     const uint64_t kept_primary = id_to_index_.contains(selected_id_) ? selected_id_ : 0;
     applySelectionState(std::move(kept), kept_primary, false);
     recomputeGridMetrics();
+    if (thumb_cache_ && !items_.empty()) {
+        const auto vis = computeVisibleRange();
+        const size_t prefetch_last = (vis.last_index > 0) ? vis.last_index : std::min<size_t>(items_.size(), 16);
+        requestRangeFromCache(vis.first_index, prefetch_last);
+    }
     markVisualDirty();
 }
 
@@ -244,6 +358,11 @@ void ThumbnailGrid::setTileSize(float sz) {
     cell_w_ = s;
     cell_h_ = s + 22.0f;
     recomputeGridMetrics();
+    if (thumb_cache_ && !items_.empty()) {
+        const auto vis = computeVisibleRange();
+        const size_t prefetch_last = (vis.last_index > 0) ? vis.last_index : std::min<size_t>(items_.size(), 16);
+        requestRangeFromCache(vis.first_index, prefetch_last);
+    }
     markVisualDirty();
 }
 
@@ -251,6 +370,11 @@ void ThumbnailGrid::setCellSize(float cell_w, float cell_h) {
     cell_w_ = std::max(56.0f, cell_w);
     cell_h_ = std::max(52.0f, cell_h);
     recomputeGridMetrics();
+    if (thumb_cache_ && !items_.empty()) {
+        const auto vis = computeVisibleRange();
+        const size_t prefetch_last = (vis.last_index > 0) ? vis.last_index : std::min<size_t>(items_.size(), 16);
+        requestRangeFromCache(vis.first_index, prefetch_last);
+    }
     markVisualDirty();
 }
 
@@ -379,8 +503,23 @@ bool ThumbnailGrid::commitReorder(const std::vector<uint64_t>& moved_ids, size_t
     id_to_index_.reserve(items_.size());
     for (size_t i = 0; i < items_.size(); ++i) {
         if (items_[i].id != 0) id_to_index_[items_[i].id] = i;
+        if (thumb_cache_ && items_[i].texture == 0) {
+            const std::string key = effectiveThumbKey(items_[i]);
+            if (!key.empty()) {
+                const auto hit = thumb_cache_->lookup(key);
+                if (hit.texture != 0) {
+                    items_[i].texture = hit.texture;
+                    items_[i].texture_size = hit.pixel_size;
+                }
+            }
+        }
     }
     recomputeGridMetrics();
+    if (thumb_cache_ && !items_.empty()) {
+        const auto vis = computeVisibleRange();
+        const size_t prefetch_last = (vis.last_index > 0) ? vis.last_index : std::min<size_t>(items_.size(), 16);
+        requestRangeFromCache(vis.first_index, prefetch_last);
+    }
     markVisualDirty();
     onItemsReordered.emit(emitted_ids, clamped_raw);
     return true;
@@ -780,6 +919,7 @@ void ThumbnailGrid::onRender(DrawList& dl, const ThemeTokens& theme) {
             const size_t l = vis.last_index;
             ctx_->mainExecutor().post([self, f, l]() {
                 if (auto* grid = dynamic_cast<ThumbnailGrid*>(self.get())) {
+                    grid->requestRangeFromCache(f, l);
                     grid->onVisibleRangeChanged.emit(f, l);
                 }
             });

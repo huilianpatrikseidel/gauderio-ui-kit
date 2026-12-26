@@ -560,6 +560,8 @@ private:
 };
 
 // 25. ThumbnailGrid (2D O(visible) Virtualized Grid for Exif GUI Editor!)
+class AsyncThumbnailCache;
+
 struct ThumbnailItem {
     uint64_t id{0};
     std::string filename;
@@ -579,6 +581,10 @@ struct ThumbnailItem {
     bool show_play_indicator{false};
     bool show_geo_dot{false};
     bool is_video{false};
+    // Optional fields for automatic AsyncThumbnailCache integration
+    std::string thumbnail_key;
+    std::string thumbnail_path;
+    int32_t thumbnail_sub_index{0};
 };
 
 enum class ThumbnailLayoutMode : uint8_t {
@@ -589,8 +595,13 @@ enum class ThumbnailLayoutMode : uint8_t {
 class ThumbnailGrid : public VirtualScrollView {
 public:
     explicit ThumbnailGrid(ApplicationContext* ctx = nullptr);
+    ~ThumbnailGrid() override;
     void setItems(std::vector<ThumbnailItem> items);
     void setItemTexture(uint64_t id, TextureHandle tex, Vec2I pixel_size = {});
+    void setThumbnailCache(AsyncThumbnailCache* cache);
+    [[nodiscard]] AsyncThumbnailCache* thumbnailCache() const noexcept { return thumb_cache_; }
+    void applyCachedThumbnail(std::string_view key, uint64_t id, TextureHandle tex, Vec2I pixel_size = {});
+    void appendActiveThumbnailKeys(std::unordered_set<std::string>& out_keys) const;
     void setTileSize(float sz);
     void setCellSize(float cell_w, float cell_h);
     void setLayoutMode(ThumbnailLayoutMode mode);
@@ -640,9 +651,12 @@ private:
     bool commitReorder(const std::vector<uint64_t>& moved_ids, size_t raw_insert_idx);
     void ensureIndexVisible(size_t idx);
     void applySelectionState(std::vector<uint64_t> ids, uint64_t primary_id, bool emit_signal);
+    void requestRangeFromCache(size_t first, size_t last);
+    [[nodiscard]] static std::string effectiveThumbKey(const ThumbnailItem& item);
 
     std::vector<ThumbnailItem> items_;
     std::unordered_map<uint64_t, size_t> id_to_index_;
+    AsyncThumbnailCache* thumb_cache_{nullptr};
     ThumbnailLayoutMode layout_mode_{ThumbnailLayoutMode::Grid};
     bool enabled_{true};
     bool multi_select_{false};
